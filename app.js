@@ -1314,8 +1314,31 @@
       var unitNote = hl.isPct || hl.isPoints ? ' 个百分点' : (hl.isScore ? ' 分' : '');
       h += '<div class="cross-diff"><span class="cross-diff-k">交叉差异</span><span>' + (hl.metric ? esc(hl.metric) + ' · ' : '') + '按' + esc(hl.by) + '：<b>' + esc(hl.hi.label) + ' ' + f1(hl.hi.value) + suffix + '</b> 对比 <b>' + esc(hl.lo.label) + ' ' + f1(hl.lo.value) + suffix + '</b>（相差 ' + f1(hl.gap) + unitNote + '）</span></div>';
     }
+    if (!active) {
+      // 完整分组对比：对声明的 crossShow 分组直接渲染全部品牌数值（不受「只展示差距最大一组」限制）
+      arr(item.crossShow).forEach(function (byName) {
+        arr(item.cross).filter(function (c) { return c.by === byName; }).forEach(function (c) {
+          h += '<div class="cross-show">' + CH.compare([c], { color: color, aria: (item.question || '') + ' · ' + (c.by || '') }) + '</div>';
+        });
+      });
+    }
     if (view.takeaway) h += '<div class="takeaway"><span class="takeaway-k">结论</span><span>' + richText(view.takeaway) + '</span></div>';
     if (note) h += '<div class="item-note">' + esc(note) + '</div>';
+    h += '</article>';
+    return h;
+  }
+
+  // 参考数据卡：来自原报告表格、无对应原始答卷题目（不参与筛选），用于补齐原报告画像/主观题编码数据
+  function refCardHtml(rc, idx, color) {
+    var stats = arr(rc.stats).slice().sort(function (a, b) { return n(b.pct) - n(a.pct); });
+    var view = { type: 'multi', stats: stats, question: rc.question || '', countUnit: rc.countUnit || ' 人' };
+    var chart = CH.itemChart(view, null, color, { maxRows: stats.length });
+    var h = '<article class="card item-card ref-card" data-ref-id="' + esc(rc.id || idx) + '">';
+    h += '<div class="item-head"><div class="item-meta"><span>参考数据 · 原报告表格</span>' + (rc.n != null ? '<span>n=' + esc(rc.n) + '</span>' : '') + '<span class="tag">不随筛选变化</span></div></div>';
+    h += '<h3 class="item-question">' + esc(rc.question || '') + '</h3>';
+    if (chart) h += '<div class="item-chart">' + chart + '</div>';
+    if (rc.takeaway) h += '<div class="takeaway"><span class="takeaway-k">结论</span><span>' + richText(rc.takeaway) + '</span></div>';
+    if (rc.note) h += '<div class="item-note">' + esc(rc.note) + '</div>';
     h += '</article>';
     return h;
   }
@@ -1395,6 +1418,12 @@
 
     // 逐题分析：按问卷分组（基础信息 / 各功能模块），一行多图；支持按基本信息选项筛选子样本
     var groups = itemGroups(s, items);
+    // 参考卡片（原报告表格数据）并入所属分组末尾
+    arr(s.refCards).forEach(function (rc) {
+      for (var gi = 0; gi < groups.length; gi++) {
+        if (groups[gi].key === rc.group) { groups[gi].items.push(rc); break; }
+      }
+    });
     var src = sourceFor(s);
     var filters = analysisFilters(s);
     var rows = filteredRows(src, filters);
@@ -1431,6 +1460,7 @@
           var subTag = item.sub || null;
           if (subTag && subTag !== lastSub) h += '<div class="analysis-sub" data-sub="' + esc(subTag) + '"><span>' + esc(subTag) + '</span></div>';
           if (subTag) lastSub = subTag;
+          if (item.ref) { h += refCardHtml(item, idx, color); return; }
           h += analysisCardHtml(s, item, idx, color, ctx);
         });
         h += '</div></div>';

@@ -807,6 +807,14 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 }
 .cross-diff-k { flex: none; color: var(--link); font-weight: 500; }
 .cross-diff b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cross-show {
+  margin-top: 10px;
+  padding: 10px 12px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.cross-show .compare-chart { gap: 6px; }
+.cross-show .mini-row { grid-template-columns: minmax(56px, 80px) 1fr 60px 44px; }
 /* 样本筛选：点击基本信息选项 → 其它题目按子样本重算 */
 .sample-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;

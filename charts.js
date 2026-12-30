@@ -367,8 +367,11 @@
     if (hint === 'stack') return CH.stack(item, color);
     if (hint === 'bar') {
       if (item.type === 'nps') return CH.nps(item);
-      var rows = arr(item.stats).map(function (s) {
-        return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: s.count != null ? s.count + ' 人' : '' };
+      // 多选题：按占比降序（首行高亮即最大值；与数据分析页口径一致）
+      var bstats = arr(item.stats).slice();
+      if (item.type === 'multi') bstats.sort(function (a, b) { return n(b.pct) - n(a.pct); });
+      var rows = bstats.map(function (s) {
+        return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: s.count != null ? s.count + (item.countUnit || ' 人') : '' };
       });
       return CH.bars(rows, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows });
     }
@@ -382,7 +385,7 @@
       else stats.sort(function (a, b) { return n(b.pct) - n(a.pct); });
     }
     var rows2 = stats.map(function (s) {
-      var sub = s.count != null ? s.count + ' 人' : '';
+      var sub = s.count != null ? s.count + (item.countUnit || ' 人') : '';
       var r = s.avgRank != null ? s.avgRank : (s.meanRank != null ? s.meanRank : s.rank);
       if (r != null) sub = '均位 ' + f1(r);
       return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: sub };
