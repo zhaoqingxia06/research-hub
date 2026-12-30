@@ -189,7 +189,7 @@
     selected: {},
     src: { studyId: null, group: 'basic', page: 1, search: '', open: null },
     analysis: { studyId: null, filters: [] },
-    u: { search: '', filters: {}, open: { basic: true, discovery: false, validation: false, experience: false, satisfaction: false, relation: true, tag: true, followup: true } },
+    u: { search: '', filters: {}, open: { basic: true, discovery: false, validation: false, experience: false, satisfaction: false, relation: true, dedicated: true, tag: true, followup: true } },
     route: null
   };
 
@@ -1147,7 +1147,7 @@
     arr((src && src.columns) || (s && s.sourceColumns)).forEach(function (c) { colGroup[c.id] = c.group; });
     var out = [], byKey = {};
     arr((src && src.groups) || (s && s.sourceGroups)).forEach(function (g) {
-      var grp = { key: g.key, label: g.label || g.key, items: [] };
+      var grp = { key: g.key, label: g.label || g.key, summary: g.summary || '', items: [] };
       out.push(grp);
       byKey[g.key] = grp;
     });
@@ -1171,11 +1171,13 @@
       var gap = n(hi.value) - n(lo.value);
       var unit = String(hi.unit || '');
       var isPct = /%/.test(unit);
+      var isPoints = !isPct && /百分点/.test(unit);
+      var isScore = !isPct && !isPoints && /净值|NPS|均值|平均/.test(unit);
       // 差距过小（<5 个百分点 / <0.5 分）不构成「差异」：不显示高亮，完整分组仍可在展开区查看
       if (gap < (isPct ? 5 : 0.5)) return;
       if (!best || gap > best.gap) {
         var metric = isPct ? unit.replace(/占比%\s*$/, '').replace(/%\s*$/, '').trim() : unit;
-        best = { by: byLabels[c.by] || c.by || '分组', hi: hi, lo: lo, gap: gap, isPct: isPct, metric: metric };
+        best = { by: byLabels[c.by] || c.by || '分组', hi: hi, lo: lo, gap: gap, isPct: isPct, isPoints: isPoints, isScore: isScore, metric: metric };
       }
     });
     return best;
@@ -1308,13 +1310,31 @@
     if (chart) h += '<div class="item-chart">' + chart + '</div>';
     if (metrics) h += metrics;
     if (hl) {
-      var suffix = hl.isPct ? '%' : '';
-      h += '<div class="cross-diff"><span class="cross-diff-k">交叉差异</span><span>' + (hl.metric ? esc(hl.metric) + ' · ' : '') + '按' + esc(hl.by) + '：<b>' + esc(hl.hi.label) + ' ' + f1(hl.hi.value) + suffix + '</b> 对比 <b>' + esc(hl.lo.label) + ' ' + f1(hl.lo.value) + suffix + '</b>（相差 ' + f1(hl.gap) + (hl.isPct ? ' 个百分点' : '') + '）</span></div>';
+      var suffix = hl.isPct ? '%' : (hl.isScore ? ' 分' : '');
+      var unitNote = hl.isPct || hl.isPoints ? ' 个百分点' : (hl.isScore ? ' 分' : '');
+      h += '<div class="cross-diff"><span class="cross-diff-k">交叉差异</span><span>' + (hl.metric ? esc(hl.metric) + ' · ' : '') + '按' + esc(hl.by) + '：<b>' + esc(hl.hi.label) + ' ' + f1(hl.hi.value) + suffix + '</b> 对比 <b>' + esc(hl.lo.label) + ' ' + f1(hl.lo.value) + suffix + '</b>（相差 ' + f1(hl.gap) + unitNote + '）</span></div>';
     }
     if (view.takeaway) h += '<div class="takeaway"><span class="takeaway-k">结论</span><span>' + richText(view.takeaway) + '</span></div>';
     if (note) h += '<div class="item-note">' + esc(note) + '</div>';
     h += '</article>';
     return h;
+  }
+
+  // 仅当同一题目的多个 variant 是「使用频率矩阵」子题（均为单选、选项集合完全一致且为频率量表）时，才合并为矩阵总览
+  function matrixEligible(run) {
+    if (!run || run.length < 2) return false;
+    var labels = null;
+    for (var i = 0; i < run.length; i++) {
+      var it = run[i];
+      if (it.type !== 'single') return false;
+      var ls = arr(it.stats).map(function (x) { return x.label; });
+      if (ls.length < 2 || ls.length > 8) return false;
+      if (labels === null) labels = ls.join('|');
+      else if (ls.join('|') !== labels) return false;
+    }
+    var cols = labels.split('|');
+    var hasRate = cols.filter(function (l) { return l === '每天或几乎每天' || l === '每周几次'; }).length >= 2;
+    return hasRate;
   }
 
   // 矩阵总览：同一题干下的多个 variant 子题（如功能 × 预计使用频率）合并为一张紧凑交叉表
@@ -1332,8 +1352,8 @@
       return view;
     });
     var rateLabels = cols.filter(function (l) { return l === '每天或几乎每天' || l === '每周几次'; });
+    if (rateLabels.length < 2) return '';
     var rateHead = '每周及以上合计%';
-    if (rateLabels.length < 2) { rateLabels = cols.slice(0, 2); rateHead = '前两项合计%'; }
     var ns = views.map(function (v) { return n(v.n); });
     var sameN = ns.every(function (x) { return x === ns[0]; });
     var rows = views.map(function (v) {
@@ -1347,9 +1367,9 @@
     var maxRate = rows.reduce(function (m, r) { return r.rate > m ? r.rate : m; }, -1);
     var h = '<div class="card matrix-card" data-matrix-qid="' + esc(run[0].questionId) + '">';
     h += '<div class="matrix-head"><div><div class="matrix-title">矩阵总览<span class="matrix-qid mono">' + esc(run[0].questionId) + '</span></div>';
-    h += '<div class="matrix-sub">行为功能，列为选项；单元格为人数（同一功能内占比见下方各子题卡片），行尾为「' + esc(rateLabels.join(' + ')) + '」合计占比' + (active ? ' · 按当前筛选样本统计' : '') + '</div></div>';
-    h += '<div class="matrix-n">' + (sameN ? 'n=' + esc(ns[0]) : 'n 随功能作答人数') + '</div></div>';
-    h += '<div class="matrix-scroll"><table class="matrix-table"><thead><tr><th scope="col" class="matrix-th-func">功能</th>';
+    h += '<div class="matrix-sub">列为选项；单元格为人数（同一行内占比见下方各子题卡片），行尾为「' + esc(rateLabels.join(' + ')) + '」合计占比' + (active ? ' · 按当前筛选样本统计' : '') + '</div></div>';
+    h += '<div class="matrix-n">' + (sameN ? 'n=' + esc(ns[0]) : 'n 随各行样本量') + '</div></div>';
+    h += '<div class="matrix-scroll"><table class="matrix-table"><thead><tr><th scope="col" class="matrix-th-func">分组</th>';
     cols.forEach(function (c) { h += '<th scope="col">' + esc(c) + '</th>'; });
     h += '<th scope="col" class="matrix-th-rate">' + esc(rateHead) + '</th></tr></thead><tbody>';
     rows.forEach(function (r) {
@@ -1381,21 +1401,36 @@
     var fids = filterableIds(groups);
     var ctx = { filters: filters, rows: rows, filterableIds: fids };
     if (filters.length && src) h += sampleBarHtml(s, src, filters, rows);
+    // 页面目录：按原报告篇章快速跳转（吸顶导航条）
+    if (items.length && groups.length) {
+      h += '<nav class="analysis-toc" aria-label="分析目录"><span class="analysis-toc-k">目录</span>';
+      groups.forEach(function (g, i) {
+        h += '<button type="button" class="analysis-toc-item' + (i === 0 ? ' is-active' : '') + '" data-action="jump-group" data-target="' + esc(g.key) + '">' + esc(g.label) + '<span>' + g.items.length + '</span></button>';
+      });
+      if (arr(s.findings).length) h += '<button type="button" class="analysis-toc-item" data-action="jump-group" data-target="findings">发现<span>' + arr(s.findings).length + '</span></button>';
+      h += '</nav>';
+    }
     h += '<section class="section">';
     if (!items.length) {
       h += '<div class="card"><div class="chart-empty">暂无逐题分析数据</div></div>';
     } else {
       groups.forEach(function (g) {
         h += '<div class="analysis-group" data-group="' + esc(g.key) + '">';
-        h += '<div class="group-head"><h3 class="group-title">' + esc(g.label) + '</h3><span class="section-count">' + g.items.length + ' 题</span>' + (g.key === 'basic' && fids.length ? '<span class="group-hint">' + (filters.length ? '已按筛选样本统计 · 点击选项可更换或取消' : '点击任一选项，其它题目按这部分样本重新统计') + '</span>' : '') + '</div>';
+        h += '<div class="group-head"><h3 class="group-title">' + esc(g.label) + '</h3><span class="section-count">' + g.items.length + ' 张卡片</span>' + (g.key === 'basic' && fids.length ? '<span class="group-hint">' + (filters.length ? '已按筛选样本统计 · 点击选项可更换或取消' : '点击任一选项，其它题目按这部分样本重新统计') + '</span>' : '') + '</div>';
+        if (g.summary) h += '<p class="group-summary">' + esc(g.summary) + '</p>';
         h += '<div class="analysis-grid">';
+        var lastSub = null;
         g.items.forEach(function (item, idx) {
           var prev = idx > 0 ? g.items[idx - 1] : null;
           var runStart = item.variant && !(prev && prev.questionId === item.questionId && prev.variant);
           if (runStart) {
             var run = g.items.filter(function (x) { return x.questionId === item.questionId && x.variant; });
-            if (run.length >= 2) h += matrixOverviewHtml(s, run, color, ctx);
+            if (matrixEligible(run)) h += matrixOverviewHtml(s, run, color, ctx);
           }
+          // 子主题小标题：同一子主题的卡片排在一起，跨子主题时插入一行小标题
+          var subTag = item.sub || null;
+          if (subTag && subTag !== lastSub) h += '<div class="analysis-sub" data-sub="' + esc(subTag) + '"><span>' + esc(subTag) + '</span></div>';
+          if (subTag) lastSub = subTag;
           h += analysisCardHtml(s, item, idx, color, ctx);
         });
         h += '</div></div>';
@@ -1405,7 +1440,7 @@
 
     // 发现
     var findings = arr(s.findings);
-    h += '<section class="section"><h2 class="section-title">发现<span class="section-count">' + findings.length + ' 条</span></h2>';
+    h += '<section class="section" data-anchor="findings"><h2 class="section-title">发现<span class="section-count">' + findings.length + ' 条</span></h2>';
     if (!findings.length) {
       h += '<div class="card"><div class="chart-empty">暂无发现</div></div>';
     } else {
@@ -1464,9 +1499,20 @@
       var item = x.item, cfg = x.cfg;
       // 报告为摘要版：>7 段环形改条形；>7 选项条形只展示前 6（2026-12-29 用户反馈，对齐手语报告版式）
       var hint = cfg.chart;
-      if (hint === 'donut' && arr(item.stats).length > 7) hint = 'bar';
-      var chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, hint, color, { maxRows: 6 });
-      return '<article class="card chart-card"><div class="chart-head"><span class="mono">' + esc(itemKey(item)) + '</span><span>' + esc(typeLabel(item.type)) + '</span></div><h3 class="chart-question">' + itemTitleHtml(item) + '</h3><div class="chart-body">' + chart + '</div>' + (cfg.insight ? '<p class="chart-insight">' + esc(cfg.insight) + '</p>' : '') + '</article>';
+      var isCompare = hint === 'compare';
+      var chart;
+      if (isCompare) {
+        // 跨组对比图：按 by（一个或多个交叉分组名称）从该题 cross 中取分组，用迷你条并列对比
+        var bys = Array.isArray(cfg.by) ? cfg.by : [cfg.by];
+        var entries = [];
+        arr(item.cross).forEach(function (c) { if (bys.indexOf(c.by) >= 0 && entries.indexOf(c) < 0) entries.push(c); });
+        chart = CH.compare(entries, { color: color, aria: cfg.title || item.question || '跨组对比图' });
+      } else {
+        if (hint === 'donut' && arr(item.stats).length > 7) hint = 'bar';
+        chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, hint, color, { maxRows: 6 });
+      }
+      var qHtml = cfg.title ? esc(cfg.title) : itemTitleHtml(item);
+      return '<article class="card chart-card' + (isCompare ? ' is-compare' : '') + '" data-chart="' + esc(cfg.chart || '') + '"><div class="chart-head"><span class="mono">' + esc(itemKey(item)) + '</span><span>' + esc(isCompare ? '对比图' : typeLabel(item.type)) + '</span></div><h3 class="chart-question">' + qHtml + '</h3><div class="chart-body">' + chart + '</div>' + (cfg.insight ? '<p class="chart-insight">' + esc(cfg.insight) + '</p>' : '') + '</article>';
     }
     // 图表归属：一张图表至多归属一条核心结论 —— 按 keyFindings 顺序取首个 stat 证据 ref 精确命中者
     var fCharts = [];
@@ -1596,6 +1642,14 @@
       });
       return res;
     }
+    // 专用层（听障 / 手机等）：dedicated:<产品类型>.<字段>，如 dedicated:accessibility.hearingLevel
+    if (key.indexOf('dedicated:') === 0) {
+      var path = key.slice(10).split('.');
+      var cur = u.dedicated || {};
+      for (var pi = 0; pi < path.length && cur != null; pi++) cur = typeof cur === 'object' ? cur[path[pi]] : null;
+      if (Array.isArray(cur)) return cur.map(String);
+      return cur != null && cur !== '' ? [String(cur)] : [];
+    }
     return [];
   }
   function userMatches(u) {
@@ -1627,6 +1681,49 @@
       '<button type="button" class="fgroup-head" data-action="toggle-group" data-group="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '"><span>' + esc(label) + '</span><span class="fgroup-ico">' + icon('chevron', 14) + '</span></button>' +
       '<div class="fgroup-body">' + (hint ? '<div class="fgroup-hint">' + esc(hint) + '</div>' : '') + chipsHtml + '</div></div>';
   }
+  /* 专用层字段（听障 / 手机等）：从用户数据自动收集，key=dedicated:<产品类型>.<字段>，与列表视图的统一维度共用 */
+  var DED_LABELS = { hearingLevel: '听力等级', hearingAids: '助听设备', commMode: '沟通方式', commScenes: '沟通场景', phoneBrand: '手机品牌' };
+  function dedicatedFields() {
+    var seen = {}, out = [];
+    USERS.forEach(function (u) {
+      var ded = u.dedicated || {};
+      Object.keys(ded).forEach(function (pt) {
+        var d = ded[pt] || {};
+        Object.keys(d).forEach(function (fk) {
+          var path = pt + '.' + fk;
+          if (!seen[path]) {
+            seen[path] = { path: path, key: 'dedicated:' + path, label: DED_LABELS[fk] || fk, values: [] };
+            out.push(seen[path]);
+          }
+          var vs = Array.isArray(d[fk]) ? d[fk] : (d[fk] != null && d[fk] !== '' ? [d[fk]] : []);
+          vs.forEach(function (v) { v = String(v); if (seen[path].values.indexOf(v) < 0) seen[path].values.push(v); });
+        });
+      });
+    });
+    return out;
+  }
+  /* 列表视图的统一维度：所有用户按同一组列展示，便于逐列对比与点击筛选；只保留至少一位用户有有效值（非空且非全「未知」）的列 */
+  function userDims() {
+    var cands = [
+      { key: 'general:ageBand', label: '年龄段' },
+      { key: 'general:gender', label: '性别' },
+      { key: 'general:cityTier', label: '城市等级' },
+      { key: 'general:employment', label: '就业状态' },
+      { key: 'general:occupation', label: '岗位职能' },
+      { key: 'general:education', label: '最高学历' }
+    ];
+    dedicatedFields().forEach(function (f) { cands.push({ key: f.key, label: f.label }); });
+    cands.push(
+      { key: 'general:phoneOS', label: '手机系统' },
+      { key: 'general:devices', label: '常用设备' },
+      { key: 'general:techLevel', label: '数码熟练度' },
+      { key: 'tag', label: '标签' },
+      { key: 'followup.status', label: '回访状态' }
+    );
+    return cands.filter(function (d) {
+      return USERS.some(function (u) { return userValues(u, d.key).some(function (v) { return v && v !== '未知'; }); });
+    });
+  }
   function renderUserPanel() {
     var h = '';
     userGroups().forEach(function (g) {
@@ -1645,6 +1742,15 @@
       var open = !!state.u.open[g.key];
       h += panelGroupHtml(g.key, g.label, chips || '<div class="fgroup-empty">暂无可筛选值</div>', open);
     });
+    // 专用属性（听力等级 / 助听设备 / 沟通方式 / 手机品牌…）：与列表视图的统一维度对应
+    var dedFields = dedicatedFields();
+    if (dedFields.length) {
+      var dedHtml = dedFields.map(function (f) {
+        var inner = f.values.map(function (v) { return chipBtn(f.key, v, v); }).join('');
+        return '<div class="fsub"><div class="fsub-label">' + esc(f.label) + '</div><div class="chips">' + inner + '</div></div>';
+      }).join('');
+      h += panelGroupHtml('dedicated', '听障与手机', dedHtml, state.u.open.dedicated !== false);
+    }
     // 标签
     var tagVals = arr(UTAX.userTags).slice();
     USERS.forEach(function (u) { arr(u.tags).forEach(function (t) { if (tagVals.indexOf(t) < 0) tagVals.push(t); }); });
@@ -1713,19 +1819,36 @@
       '<button type="button" class="icon-btn card-fb" data-action="feedback" data-type="user" data-id="' + esc(u.id || '') + '" data-label="用户 · ' + esc(alias) + '" title="反馈" aria-label="反馈用户 ' + esc(alias) + '">' + icon('feedback', 15) + '</button>' +
       '</div>';
   }
-  function userListHtml(u, i) {
-    var alias = u.alias || u.id || '?';
-    var studyCount = arr(u.studies).length;
-    return '<div class="user-row-wrap">' +
-      '<a class="user-row" href="#/users/' + encodeURIComponent(u.id) + '">' +
-      '<span class="avatar avatar-num" aria-hidden="true">' + (i + 1) + '</span>' +
-      '<div class="user-row-main"><div class="user-alias">' + esc(alias) + '</div><p class="user-summary">' + esc(u.summary || '暂无画像摘要') + '</p></div>' +
-      '<div class="pills">' + userPills(u, 3) + '</div>' +
-      '<span class="user-studies">参与研究 <b>' + studyCount + '</b> 项</span>' +
-      followupTag(u) +
-      '</a>' +
-      '<button type="button" class="icon-btn card-fb" data-action="feedback" data-type="user" data-id="' + esc(u.id || '') + '" data-label="用户 · ' + esc(alias) + '" title="反馈" aria-label="反馈用户 ' + esc(alias) + '">' + icon('feedback', 15) + '</button>' +
-      '</div>';
+  /* 列表视图 = 统一维度对比表：每行一位用户、每列一个维度（所有用户同一组列），单元格可点击按该取值筛选 */
+  function userTableCellHtml(u, i, d) {
+    var vals = userValues(u, d.key);
+    if (!vals.length) return '<td><span class="uc-empty">未收集</span></td>';
+    var on = state.u.filters[d.key] || [];
+    return '<td><div class="uc-vals">' + vals.map(function (v) {
+      var act = on.indexOf(v) >= 0;
+      var unk = v === '未知';
+      return '<button type="button" class="uc-val' + (unk ? ' is-unknown' : '') + (act ? ' is-active' : '') + '" data-action="u-cell" data-key="' + esc(d.key) + '" data-value="' + esc(v) + '" aria-pressed="' + (act ? 'true' : 'false') + '" title="按「' + esc(d.label) + '：' + esc(v) + '」筛选">' + esc(v) + '</button>';
+    }).join('') + '</div></td>';
+  }
+  function userTableHtml(list) {
+    var dims = userDims();
+    var h = '<div class="user-table-scroll"><table class="user-table"><thead><tr>';
+    h += '<th class="ut-col-user" scope="col">用户</th>';
+    dims.forEach(function (d) { h += '<th scope="col">' + esc(d.label) + '</th>'; });
+    h += '<th scope="col">参与研究</th><th class="ut-col-fb" scope="col" aria-label="反馈"></th></tr></thead><tbody>';
+    list.forEach(function (u, i) {
+      var alias = u.alias || u.id || '?';
+      var studyCount = arr(u.studies).length;
+      h += '<tr class="user-row" data-user="' + esc(u.id || '') + '">';
+      h += '<th class="ut-col-user" scope="row"><a class="ut-user" href="#/users/' + encodeURIComponent(u.id) + '"><span class="avatar avatar-num" aria-hidden="true">' + (i + 1) + '</span><span class="ut-user-main"><span class="user-alias">' + esc(alias) + '</span><span class="user-summary" title="' + esc(u.summary || '暂无画像摘要') + '">' + esc(u.summary || '暂无画像摘要') + '</span></span></a></th>';
+      dims.forEach(function (d) { h += userTableCellHtml(u, i, d); });
+      h += '<td><span class="ut-studies" title="参与研究 ' + studyCount + ' 项">' + studyCount + ' 项</span></td>';
+      h += '<td class="ut-col-fb"><button type="button" class="icon-btn" data-action="feedback" data-type="user" data-id="' + esc(u.id || '') + '" data-label="用户 · ' + esc(alias) + '" title="反馈" aria-label="反馈用户 ' + esc(alias) + '">' + icon('feedback', 15) + '</button></td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<p class="user-table-hint">同一列 = 同一维度，可直接横向对比；点击任意取值按该维度筛选（再点取消）。当前 ' + list.length + ' 位用户 × ' + dims.length + ' 个维度。</p>';
+    return h;
   }
   function renderUserGrid() {
     var grid = document.getElementById('user-grid');
@@ -1744,7 +1867,7 @@
     var listView = usersView() === 'list';
     grid.classList.toggle('is-list', listView);
     grid.classList.toggle('no-names', !usersShowNames());
-    grid.innerHTML = list.map(listView ? userListHtml : userCardHtml).join('');
+    grid.innerHTML = listView ? userTableHtml(list) : list.map(userCardHtml).join('');
   }
   function renderUsersPage() {
     var h = '<div class="page">';
@@ -2208,10 +2331,42 @@
       el.classList.toggle('is-active', idx < 0);
       el.setAttribute('aria-pressed', idx < 0 ? 'true' : 'false');
       renderUserGrid();
+    } else if (action === 'u-cell') {
+      // 列表视图对比表：点击单元格按该取值筛选 / 取消（同步刷新左侧筛选面板的选中态）
+      var ckey = el.getAttribute('data-key');
+      var cval = el.getAttribute('data-value');
+      var cv = state.u.filters[ckey] || [];
+      var cidx = cv.indexOf(cval);
+      if (cidx >= 0) cv.splice(cidx, 1); else cv.push(cval);
+      if (cv.length) state.u.filters[ckey] = cv; else delete state.u.filters[ckey];
+      renderUserGrid();
+      var pnl = document.getElementById('user-panel');
+      if (pnl) pnl.innerHTML = renderUserPanel();
     } else if (action === 'clear-u-filters') {
       state.u.filters = {};
       state.u.search = '';
       renderRoute();
+    } else if (action === 'jump-group') {
+      // 分析页目录：滚动到对应分组（预留顶部导航 + 吸顶目录高度）
+      var tgtKey = el.getAttribute('data-target');
+      var rootEl = (el.closest && el.closest('.page')) || document;
+      var node = rootEl.querySelector ? rootEl.querySelector('[data-group="' + tgtKey + '"]') : null;
+      if (!node && rootEl.querySelector) node = rootEl.querySelector('[data-anchor="' + tgtKey + '"]');
+      var toc = el.closest ? el.closest('.analysis-toc') : null;
+      if (toc && toc.querySelectorAll) {
+        var tocItems = toc.querySelectorAll('.analysis-toc-item');
+        for (var ti = 0; ti < tocItems.length; ti++) { tocItems[ti].classList.remove('is-active'); if (tocItems[ti].removeAttribute) tocItems[ti].removeAttribute('aria-current'); }
+      }
+      el.classList.add('is-active');
+      el.setAttribute('aria-current', 'true');
+      if (node && node.getBoundingClientRect && window.scrollTo) {
+        var topbar = 56;
+        try { topbar = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 56; } catch (err) { topbar = 56; }
+        var tocH = toc && toc.getBoundingClientRect ? toc.getBoundingClientRect().height : 0;
+        var y = node.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - topbar - tocH - 12;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: Math.max(0, y), behavior: reduce ? 'auto' : 'smooth' });
+      }
     } else if (action === 'toggle-group') {
       var gk = el.getAttribute('data-group');
       var grp = el.closest ? el.closest('.fgroup') : null;

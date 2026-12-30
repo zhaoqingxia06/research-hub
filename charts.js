@@ -92,8 +92,8 @@
     return {
       sc: sc, total: total, useCount: useCount,
       mean: m.mean != null ? n(m.mean) : mean,
-      top2: m.top2box != null ? n(m.top2box) : (m.top2 != null ? n(m.top2) : (top2 / total) * 100),
-      bottom2: m.bottom2box != null ? n(m.bottom2box) : (m.bottom2 != null ? n(m.bottom2) : (bottom2 / total) * 100)
+      top2: m.top2box != null ? n(m.top2box) : (m.top2Box != null ? n(m.top2Box) : (m.top2 != null ? n(m.top2) : (top2 / total) * 100)),
+      bottom2: m.bottom2box != null ? n(m.bottom2box) : (m.bottom2Box != null ? n(m.bottom2Box) : (m.bottom2 != null ? n(m.bottom2) : (bottom2 / total) * 100))
     };
   }
   CH.scaleStats = scaleStats;
@@ -215,6 +215,8 @@
     if (!stats.length) return '<div class="chart-empty">暂无数据</div>';
     var total = stats.reduce(function (a, b) { return a + n(b.count); }, 0);
     var useCount = total > 0;
+    // 多选题各选项计数之和大于样本量，环形占比必须用各选项 pct，不能用 count/total
+    if (useCount && item && item.n != null && total !== n(item.n) && stats.every(function (x) { return x.pct != null; })) { useCount = false; total = 0; }
     if (!useCount) total = stats.reduce(function (a, b) { return a + n(b.pct); }, 0) || 1;
     var pal = palette(color || 'var(--accent)');
     var r = 42, C = 2 * Math.PI * r, off = 0;
@@ -273,6 +275,49 @@
         h += '<span class="mini-label" title="' + esc(g.label) + '">' + esc(g.label) + '</span>';
         h += '<span class="mini-track"><span class="mini-fill" style="--w:' + w.toFixed(2) + '%;--bar-color:' + color + '"></span></span>';
         h += '<span class="mini-val">' + (low ? '样本不足' : esc(disp)) + '</span>';
+        h += '<span class="mini-n">n=' + esc(g.n) + '</span>';
+        h += '</div>';
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+    return h;
+  };
+
+  /* ---------- 跨组对比图（报告 compare 图）：与交叉分组同样的迷你条，分组标题不带「按」前缀 ---------- */
+  function compareVal(g) {
+    var unit = String(g.unit || '');
+    var v = n(g.value);
+    if (/%/.test(unit)) return f1(v) + '%';
+    if (/净值|NPS|均值|平均|分/.test(unit)) {
+      // 净值 / NPS / 均值类统一保留 1 位小数并带正负号，与正文口径一致（-26.0、+2.0）
+      var x = Math.round(v * 100) / 100;
+      return (x > 0 ? '+' : '') + f1(x);
+    }
+    return String(g.value) + (unit ? ' ' + unit : '');
+  }
+  CH.compare = function (entries, opts) {
+    opts = opts || {};
+    entries = arr(entries);
+    if (!entries.length) return '<div class="chart-empty">暂无数据</div>';
+    var color = opts.color || 'var(--accent)';
+    var h = '<div class="compare-chart" role="img" aria-label="' + esc(opts.aria || '跨组对比图') + '">';
+    entries.forEach(function (c) {
+      var groups = arr(c.groups);
+      if (!groups.length) return;
+      var allPct = groups.every(function (g) { return /%/.test(String(g.unit || '')); });
+      var max = allPct ? 100 : 0;
+      if (!allPct) groups.forEach(function (g) { if (Math.abs(n(g.value)) > max) max = Math.abs(n(g.value)); });
+      if (!max) max = 1;
+      h += '<div class="cross-block compare-block">';
+      h += '<div class="cross-by">' + esc(c.by || '') + '</div>';
+      groups.forEach(function (g, i) {
+        var low = n(g.n) < 10;
+        var w = Math.max(0, Math.min(100, (Math.abs(n(g.value)) / max) * 100));
+        h += '<div class="mini-row' + (low ? ' is-low' : '') + '" style="--i:' + i + '">';
+        h += '<span class="mini-label" title="' + esc(g.label) + '">' + esc(g.label) + '</span>';
+        h += '<span class="mini-track"><span class="mini-fill" style="--w:' + w.toFixed(2) + '%;--bar-color:' + color + '"></span></span>';
+        h += '<span class="mini-val">' + (low ? '样本不足' : esc(compareVal(g))) + '</span>';
         h += '<span class="mini-n">n=' + esc(g.n) + '</span>';
         h += '</div>';
       });
