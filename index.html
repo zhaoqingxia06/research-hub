@@ -2,11 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f6f7">
   <title>Research Hub · 用户研究平台</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" id="skip-link" href="#main">跳到主要内容</a>
   <div id="demo-banner" class="demo-banner" hidden>当前为示例数据 · 仅用于演示平台效果，不代表真实研究结论</div>
 
   <header class="topbar">
@@ -16,7 +19,7 @@
         <span class="brand-name">Research Hub</span>
       </a>
       <nav class="nav" id="nav" aria-label="主导航">
-        <a href="#/questions" data-route="questions">题库</a>
+        <a href="#/questions" data-route="questions" aria-current="page">题库</a>
         <a href="#/studies" data-route="studies">研究</a>
         <a href="#/users" data-route="users">用户库</a>
       </nav>
@@ -27,7 +30,7 @@
         <button id="export-feedback-btn" class="icon-btn" type="button" aria-label="导出反馈 JSONL" title="导出反馈 JSONL">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
         </button>
-        <button id="feedback-btn" class="ghost-btn" type="button" aria-label="反馈">
+        <button id="feedback-btn" class="ghost-btn" type="button" aria-label="反馈" aria-haspopup="dialog" aria-controls="feedback-dialog">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span class="ghost-btn-label">反馈</span>
           <span id="feedback-count" class="count-badge" hidden>0</span>
@@ -37,13 +40,14 @@
   </header>
 
   <main id="main" class="main" tabindex="-1"></main>
+  <noscript><div class="page"><div class="empty"><h2 class="empty-title">需要启用 JavaScript</h2><p class="empty-desc">Research Hub 是单页应用，请启用 JavaScript 后刷新页面。</p></div></div></noscript>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <div class="modal-backdrop" id="modal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal" id="feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
-        <h3 id="modal-title">反馈</h3>
+        <h2 id="modal-title" tabindex="-1">反馈</h2>
         <button class="icon-btn" type="button" data-action="close-modal" aria-label="关闭">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>

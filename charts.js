@@ -17,24 +17,25 @@
   function palette(base) {
     return [
       base,
-      'color-mix(in oklch, ' + base + ' 76%, var(--surface-2))',
-      'color-mix(in oklch, ' + base + ' 58%, var(--surface-2))',
-      'color-mix(in oklch, ' + base + ' 42%, var(--surface-2))',
-      'color-mix(in oklch, ' + base + ' 28%, var(--surface-2))',
-      'color-mix(in oklch, ' + base + ' 18%, var(--surface-2))'
+      'color-mix(in oklch, ' + base + ' 74%, var(--pal-target))',
+      'color-mix(in oklch, ' + base + ' 54%, var(--pal-target))',
+      'color-mix(in oklch, ' + base + ' 38%, var(--pal-target))',
+      'color-mix(in oklch, ' + base + ' 26%, var(--pal-target))',
+      'color-mix(in oklch, ' + base + ' 16%, var(--pal-target))'
     ];
   }
+  // 量表五档与 NPS 三类的专用色：与轨道、彼此相邻段在 light/dark 下均满足非文本对比（见 styles.css 中 --chart-* / --nps-*）
   var SCORE_COLORS = [
-    'var(--negative)',
-    'color-mix(in oklch, var(--negative) 52%, var(--surface-2))',
-    'var(--fg-subtle)',
-    'color-mix(in oklch, var(--positive) 52%, var(--surface-2))',
-    'var(--positive)'
+    'var(--chart-neg)',
+    'var(--chart-neg-soft)',
+    'var(--chart-mid)',
+    'var(--chart-pos-soft)',
+    'var(--chart-pos)'
   ];
   var NPS_COLORS = {
-    promoter: 'var(--positive)',
-    passive: 'var(--fg-subtle)',
-    detractor: 'var(--negative)'
+    promoter: 'var(--nps-promoter)',
+    passive: 'var(--nps-passive)',
+    detractor: 'var(--nps-detractor)'
   };
 
   /* ---------- 横向条形图 ---------- */
@@ -51,7 +52,8 @@
     var max = opts.max || 0;
     rows.forEach(function (r) { if (n(r.value) > max) max = n(r.value); });
     if (!max) max = 100;
-    var h = '<div class="chart-bars" role="img" aria-label="' + esc(opts.aria || '条形图') + '"' + (opts.color ? ' style="--bar-color:' + esc(opts.color) + '"' : '') + '>';
+    var filterable = typeof opts.rowAttrs === 'function';
+    var h = '<div class="chart-bars" role="' + (filterable ? 'group' : 'img') + '" aria-label="' + esc(opts.aria || '条形图') + '"' + (opts.color ? ' style="--bar-color:' + esc(opts.color) + '"' : '') + '>';
     rows.forEach(function (r, i) {
       var w = Math.max(0, Math.min(100, (n(r.value) / max) * 100));
       var top = i === 0 && opts.highlight !== false;
@@ -115,7 +117,8 @@
       h += '<div class="metric"><span class="metric-label">低分占比</span><b class="metric-num">' + f1(st.bottom2) + '%</b><span class="metric-sub">1–2 分占比</span></div>';
     }
     h += '</div>';
-    h += '<div class="stack-bar" role="img" aria-label="量表分布">';
+    var scaleLabel = String(opts.aria || item.question || '').trim();
+    h += '<div class="stack-bar" role="img" aria-label="' + esc(scaleLabel ? scaleLabel + ' · 量表分布' : '量表分布') + '">';
     st.sc.forEach(function (s, i) {
       var pct = (st.useCount ? s.count / st.total : s.pct / st.total) * 100;
       var ci = Math.min(4, Math.max(0, Math.round(((s.score - 1) / 4) * 4)));
@@ -179,7 +182,8 @@
     var h = '<div class="nps">';
     h += '<div class="nps-score"><div class="nps-num ' + cls + '">' + esc(npsTxt) + '</div><div class="nps-label">NPS 净推荐值</div></div>';
     h += '<div class="nps-main">';
-    h += '<div class="stack-bar" role="img" aria-label="NPS 推荐者 ' + f1(st.p) + '%，中立者 ' + f1(st.pa) + '%，贬损者 ' + f1(st.d) + '%">';
+    var npsLabel = String(opts.aria || item.question || '').trim();
+    h += '<div class="stack-bar" role="img" aria-label="' + esc((npsLabel ? npsLabel + ' · ' : '') + 'NPS 推荐者 ' + f1(st.p) + '%，中立者 ' + f1(st.pa) + '%，贬损者 ' + f1(st.d) + '%') + '">';
     rows.forEach(function (r) {
       if (r.pct <= 0) return;
       h += '<div class="stack-seg" style="width:' + r.pct.toFixed(2) + '%;background:' + NPS_COLORS[r.key] + '" title="' + esc(r.label) + ' ' + f1(r.pct) + '%"></div>';
@@ -204,7 +208,8 @@
     var useCount = total > 0;
     if (!useCount) total = stats.reduce(function (a, b) { return a + n(b.pct); }, 0) || 1;
     var pal = palette(color || 'var(--accent)');
-    var h = '<div class="scale-chart"><div class="stack-bar" role="img" aria-label="堆叠条形图">';
+    var stackLabel = String(opts.aria || item.question || '').trim();
+    var h = '<div class="scale-chart"><div class="stack-bar" role="img" aria-label="' + esc(stackLabel ? stackLabel + ' · 堆叠条形图' : '堆叠条形图') + '">';
     stats.forEach(function (s, i) {
       var pct = (useCount ? n(s.count) / total : n(s.pct) / total) * 100;
       if (pct <= 0) return;
@@ -231,14 +236,18 @@
     if (!useCount) total = stats.reduce(function (a, b) { return a + n(b.pct); }, 0) || 1;
     var pal = palette(color || 'var(--accent)');
     var r = 42, C = 2 * Math.PI * r, off = 0;
-    var h = '<div class="donut-wrap"><svg class="donut" viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="环形图">';
+    var visibleCount = stats.filter(function (s) { return n(useCount ? s.count : s.pct) > 0; }).length;
+    var GAP = visibleCount > 1 ? 2 : 0;
+    var donutLabel = String(opts.aria || item.question || '').trim();
+    var h = '<div class="donut-wrap"><svg class="donut" viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="' + esc(donutLabel ? donutLabel + ' · 环形图' : '环形图') + '">';
     h += '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="var(--surface-2)" stroke-width="14"/>';
     stats.forEach(function (s, i) {
       var pct = (useCount ? n(s.count) / total : n(s.pct) / total) * 100;
       if (pct <= 0) return;
-      var len = (pct / 100) * C;
-      h += '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke-width="14" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 60 60)" style="stroke:' + pal[i % pal.length] + '"/>';
-      off += len;
+      var rawLen = (pct / 100) * C;
+      var len = GAP ? Math.max(Math.min(rawLen, 0.5), rawLen - GAP) : rawLen;
+      h += '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke-width="14" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off - GAP / 2).toFixed(2) + '" transform="rotate(-90 60 60)" style="stroke:' + pal[i % pal.length] + '"/>';
+      off += rawLen;
     });
     var top = stats[0];
     var topPct = (useCount ? n(top.count) / total : n(top.pct) / total) * 100;
@@ -253,7 +262,7 @@
     h += '</svg><div class="donut-legend">';
     stats.forEach(function (s, i) {
       var pct = (useCount ? n(s.count) / total : n(s.pct) / total) * 100;
-      h += '<div class="legend-row"><i class="dot" style="background:' + pal[i % pal.length] + '"></i><span class="legend-name">' + esc(s.label) + '</span><b>' + f1(pct) + '%</b>' + (useCount && !opts.compact ? '<em>' + n(s.count) + ' 人</em>' : '') + '</div>';
+      h += '<div class="legend-row"><i class="dot" style="background:' + pal[i % pal.length] + '"></i><span class="legend-name" title="' + esc(s.label) + '">' + esc(s.label) + '</span><b>' + f1(pct) + '%</b>' + (useCount && !opts.compact ? '<em>' + n(s.count) + ' 人</em>' : '') + '</div>';
     });
     h += '</div></div>';
     return h;
