@@ -1381,8 +1381,7 @@
     var hl = active ? null : crossHighlight(view, fieldLabels());
     var h = '<article class="card item-card' + (view.filtered ? ' is-subset' : '') + '" data-item-key="' + esc(key) + '">';
     // 元信息只保留题型（+筛选后标签）；题号与样本 n 不展示（2026-12-29 用户反馈）
-    h += '<div class="item-head"><div class="item-meta"><span>' + esc(isOpen ? '开放题 · 主题编码' : typeLabel(item.type)) + '</span>' + (view.filtered ? '<span class="tag is-accent item-filter-tag">筛选后</span>' : '') + '</div><button type="button" class="icon-btn card-fb" data-action="feedback" data-type="item" data-id="' + esc((s.id || '') + ':' + (key || idx)) + '" data-label="研究题目 · ' + esc(key || '') + '" title="反馈" aria-label="反馈该题">' + icon('feedback', 15) + '</button></div>';
-    h += '<h3 class="item-question">' + itemTitleHtml(item) + '</h3>';
+    h += '<div class="item-head item-head-inline"><div class="item-title-row"><div class="item-meta"><span>' + esc(isOpen ? '开放题 · 主题编码' : typeLabel(item.type)) + '</span>' + (view.filtered ? '<span class="tag is-accent item-filter-tag">筛选后</span>' : '') + '</div><h3 class="item-question">' + itemTitleHtml(item) + '</h3></div><button type="button" class="icon-btn card-fb" data-action="feedback" data-type="item" data-id="' + esc((s.id || '') + ':' + (key || idx)) + '" data-label="研究题目 · ' + esc(key || '') + '" title="反馈" aria-label="反馈该题">' + icon('feedback', 15) + '</button></div>';
     if (chart) h += '<div class="item-chart">' + chart + '</div>';
     if (metrics) h += metrics;
     if (hl) {

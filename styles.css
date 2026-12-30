@@ -358,7 +358,7 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
   outline: none;
 }
 .main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.page { animation: page-in 220ms ease-out both; }
+.page { animation: page-in 300ms ease-out both; }
 @keyframes page-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -790,7 +790,13 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 .item-card:last-child { margin-bottom: 0; }
 .item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
 .item-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--fg-muted); }
-.item-head .card-fb { position: static; margin-left: auto; }
+.item-head .card-fb { position: static; margin-left: auto; flex: none; }
+/* 题型标签与题干同一行（2026-12-30 用户反馈）：标签与题干首行基线对齐，按钮固定在行首右上；
+   窄屏放不下时题干整体换到下一行，不把标签挤成单独一行 */
+.item-head-inline { align-items: flex-start; }
+.item-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; flex: 1 1 auto; min-width: 0; }
+.item-head-inline .item-meta { flex: none; }
+.item-head-inline .item-question { flex: 1 1 200px; min-width: 0; margin-top: 0; }
 .item-question { margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 1.5; letter-spacing: -0.005em; }
 .item-chart { margin-top: 10px; }
 .item-card .metrics { margin-top: 10px; }
@@ -856,8 +862,7 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
   letter-spacing: 0.01em;
 }
 .takeaway {
-  display: flex;
-  gap: 10px;
+  display: block;
   margin-top: 14px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
@@ -866,10 +871,9 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
   line-height: 1.6;
   color: var(--fg);
 }
-.takeaway .takeaway-k { color: var(--fg-subtle); font-weight: 500; flex: none; }
+.takeaway .takeaway-k { color: var(--fg-subtle); font-weight: 500; margin-right: 8px; }
 .cross-diff {
-  display: flex;
-  gap: 8px;
+  display: block;
   margin-top: 10px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
@@ -878,7 +882,7 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
   line-height: 1.55;
   color: var(--fg);
 }
-.cross-diff-k { flex: none; color: var(--link); font-weight: 500; }
+.cross-diff-k { color: var(--link); font-weight: 500; margin-right: 8px; }
 .cross-diff b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cross-show {
   margin-top: 10px;
@@ -1849,7 +1853,7 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
   .src-stat-v { font-size: 16px; }
 }
 @media (max-width: 900px) {
-  .analysis-grid { grid-template-columns: 1fr; }
+  .analysis-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .topbar-inner { gap: 10px; padding: 0 12px; }
@@ -2127,3 +2131,40 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
 
 /* 2026-12-30 报告摘要版：图表题号/题型元信息在报告页不展示（完整卡片见数据分析页），减少与结论重复的杂讯 */
 .report-page .chart-head { display: none; }
+
+/* ---------------- frontend-design 微交互打磨（2026-12-30） ----------------
+   按压 120ms ease-out [S1→0.96→1]；悬停轻抬仅用于整卡可点的卡片
+   （.user-card-wrap 内为整卡 <a>、a.quote-link 本身即链接）；.q-card / .study-row-wrap /
+   .finding-card 只有局部控件可点，保留各自基础悬停描边/阴影与 transition，不叠加位移。
+   悬停轻抬只在支持 hover 且未开启「减弱动态效果」时生效；过渡时长 120–300ms。 */
+.btn-primary, .btn-ghost, .ghost-btn, .icon-btn, .seg-btn, .seg-sm .seg-btn,
+.study-tab, .selbar-btn, .chip-toggle, .chip, .name-switch, .filter-toggle-btn,
+.link-btn, .uc-val, .fb-rate, .sample-chip, .src-flag-goto, .analysis-toc-item {
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease,
+    box-shadow 140ms ease, filter 140ms ease, transform 120ms ease-out;
+}
+.btn-primary:active, .btn-ghost:active, .ghost-btn:active, .icon-btn:active,
+.seg-btn:active, .seg-sm .seg-btn:active, .study-tab:active, .selbar-btn:active,
+.chip-toggle:active, .chip:active, .name-switch:active, .filter-toggle-btn:active,
+.link-btn:active, .uc-val:active, .fb-rate:active, .sample-chip:active,
+.src-flag-goto:active, .analysis-toc-item:active { transform: scale(0.96); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .user-card-wrap, a.quote-link {
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 180ms ease-out;
+  }
+  .user-card-wrap:hover, a.quote-link:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary:active, .btn-ghost:active, .ghost-btn:active, .icon-btn:active,
+  .seg-btn:active, .seg-sm .seg-btn:active, .study-tab:active, .selbar-btn:active,
+  .chip-toggle:active, .chip:active, .name-switch:active, .filter-toggle-btn:active,
+  .link-btn:active, .uc-val:active, .fb-rate:active, .sample-chip:active,
+  .src-flag-goto:active, .analysis-toc-item:active,
+  .user-card-wrap:hover, a.quote-link:hover {
+    transform: none;
+  }
+}
