@@ -296,12 +296,13 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+/* 详情页头部：标题与样本 / 时间同行，研究目的小字号紧随其下 */
 .page-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 24px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 8px;
 }
 .page-head h1 {
   font-size: 28px;
@@ -503,19 +504,9 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 }
 .q-check input:focus-visible + .q-check-ui { outline: 2px solid var(--accent); outline-offset: 2px; }
 .q-main { flex: 1; min-width: 0; }
-.q-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  color: var(--fg-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
+.q-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .q-id { color: var(--fg-muted); font-size: 12px; letter-spacing: 0.01em; }
-.sep { width: 3px; height: 3px; border-radius: 50%; background: var(--fg-subtle); opacity: 0.7; }
-.q-dim { color: var(--fg); font-weight: 500; }
-.q-text { margin-top: 6px; font-size: 15px; line-height: 1.55; font-weight: 500; color: var(--fg); word-break: break-word; }
+.q-text { font-size: 15px; line-height: 1.55; font-weight: 500; color: var(--fg); word-break: break-word; }
 .ph {
   display: inline-block;
   padding: 0 6px;
@@ -656,7 +647,7 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 .tag.stage-experience { background: color-mix(in oklch, var(--stage-experience) 14%, var(--surface)); color: color-mix(in oklch, var(--stage-experience) 66%, var(--fg)); }
 .tag.stage-satisfaction { background: color-mix(in oklch, var(--stage-satisfaction) 18%, var(--surface)); color: color-mix(in oklch, var(--stage-satisfaction) 58%, var(--fg)); }
 .tag.stage-common { background: var(--surface-2); color: var(--fg-muted); }
-.meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--fg-muted); }
+.meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 0; font-size: 13px; color: var(--fg-muted); }
 .meta-item { display: inline-flex; align-items: center; gap: 5px; }
 .meta-k { color: var(--fg-subtle); font-size: 12px; }
 
@@ -683,7 +674,6 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 .study-row-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
 .study-row-product { font-size: 12px; font-weight: 500; color: var(--fg-muted); }
 .study-row-title { font-size: 15px; font-weight: 600; color: var(--fg); }
-.study-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; font-size: 12px; color: var(--fg-muted); }
 .study-row-q { margin-top: 6px; font-size: 13px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-fb {
   position: absolute;
@@ -695,9 +685,11 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 .study-row-wrap:hover .card-fb, .user-card-wrap:hover .card-fb, .card-fb:focus-visible { opacity: 1; }
 
 /* ---------------- 研究详情 ---------------- */
-.rq-block { margin: 6px 0 0; padding: 0 2px; }
-.rq-label { font-size: 12px; color: var(--fg-subtle); font-weight: 500; letter-spacing: 0.06em; }
-.rq-text { margin-top: 8px; font-size: 19px; line-height: 1.6; font-weight: 500; color: var(--fg); max-width: 920px; }
+/* 头部行：标题左、页签右，顶端对齐；窄屏换行时页签回到标题上方。
+   wrap-reverse 反转交叉轴，flex-end 才是顶端对齐 */
+.study-head { display: flex; align-items: flex-end; flex-wrap: wrap-reverse; gap: 12px 24px; }
+.study-head-main { flex: 1 1 480px; min-width: 0; }
+.study-head .study-topbar-right { margin-left: auto; }
 .analysis-group { margin-top: 28px; }
 .analysis-group:first-of-type { margin-top: 4px; }
 .group-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
@@ -965,6 +957,7 @@ body[data-route="user"] .nav a[data-route="users"]::after { transform: scaleX(1)
 .chart-question { margin-top: 6px; font-size: 15px; font-weight: 600; line-height: 1.5; }
 .chart-body { margin-top: 10px; flex: 1; }
 .chart-insight { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; line-height: 1.55; color: var(--fg-muted); }
+.chart-more-note { margin-top: 6px; font-size: 12px; color: var(--fg-subtle); }
 .quote-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .quote-card { position: relative; padding: 22px 22px 18px; overflow: hidden; }
 .quote-mark { position: absolute; top: 4px; left: 14px; font-family: Georgia, "Times New Roman", serif; font-size: 64px; line-height: 1; color: var(--accent); opacity: 0.22; pointer-events: none; }
@@ -1048,20 +1041,7 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
 .study-row-actions { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: 320px; }
 .study-row-actions .icon-btn { width: 30px; height: 30px; color: var(--fg-subtle); opacity: 0.7; }
 .study-row-actions .icon-btn:hover { opacity: 1; }
-.study-row-flag {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 5px;
-  background: var(--surface-2);
-  color: var(--fg-subtle);
-  font-size: 11px;
-  font-weight: 500;
-}
-.study-row-flag.is-on { background: color-mix(in oklch, var(--accent-soft) 70%, var(--surface)); color: var(--link); }
-.study-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
-.study-topbar .crumbs { margin-bottom: 0; }
+.study-topbar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .study-topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .study-tabs {
   display: inline-flex;
@@ -1570,7 +1550,7 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
   .ghost-btn-label { display: none; }
   .ghost-btn { padding: 0 8px; }
   .main { padding: 24px 14px 96px; }
-  .page-head { flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .page-head { gap: 4px 14px; margin-bottom: 8px; }
   .page-head h1 { font-size: 24px; }
   .page-meta { padding-top: 0; }
   .toolbar { align-items: stretch; }
@@ -1587,7 +1567,6 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
   .report-headline { font-size: 24px; }
   .report-subhead { font-size: 14.5px; }
   .report-head { padding: 20px 18px 18px; }
-  .rq-text { font-size: 17px; }
   .study-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
   .study-row-main { flex: 0 0 auto; width: 100%; }
   .study-row-title { overflow-wrap: anywhere; }

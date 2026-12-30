@@ -570,12 +570,13 @@
     var h = '<article class="q-card' + (checked ? ' is-selected' : '') + '" data-qid="' + esc(q.id) + '" data-stage="' + esc(q.stage) + '">';
     h += '<label class="q-check" title="选择这道题"><input type="checkbox" data-qcheck="' + esc(q.id) + '"' + (checked ? ' checked' : '') + ' aria-label="选择题目 ' + esc(q.id) + '"><span class="q-check-ui" aria-hidden="true"></span></label>';
     h += '<div class="q-main">';
-    h += '<div class="q-meta">';
+    // 标题行：题号 + 题干同行；不展示维度 / 题型标签（2026-12-29 用户反馈）
+    h += '<div class="q-title">';
     if (opts.seq != null) h += '<span class="q-seq">' + pad2(opts.seq) + '</span>';
-    h += '<span class="mono q-id">' + esc(q.id) + '</span><span class="sep"></span><span class="q-dim">' + esc(q.dimension || '未分类') + '</span><span class="sep"></span><span>' + esc(qTypeLabel(q.type)) + '</span>';
+    h += '<span class="mono q-id">' + esc(q.id) + '</span>';
+    h += '<span class="q-text">' + richText(q.text || '') + '</span>';
     if (q.status === 'deprecated') h += '<span class="tag tag-muted">已停用</span>';
     h += '</div>';
-    h += '<div class="q-text">' + richText(q.text || '') + '</div>';
     h += '<div class="q-detail">';
     if (list.length) {
       h += '<div class="q-opts">' + list.map(function (o) { return '<span class="q-opt"><b>' + esc(o.key) + '.</b> ' + richText(o.label) + '</span>'; }).join('') + '</div>';
@@ -742,19 +743,15 @@
     return 'color-mix(in oklch, ' + base + ' ' + pct + '%, var(--surface-2))';
   }
 
+  // 详情页头部只保留样本与时间，与标题同行（产品 / 阶段 / 方法 / 面包屑已按用户要求移除）
   function studyMetaHtml(s) {
     var parts = [];
-    if (s.product) parts.push('<span class="meta-item"><span class="meta-k">产品</span>' + esc(s.product) + '</span>');
-    parts.push('<span class="meta-item"><span class="tag ' + stageClass(s.stage) + '">' + esc(stageLabel(s.stage)) + '</span></span>');
-    var methods = arr(s.methods).map(methodLabel).filter(Boolean);
-    if (methods.length) parts.push('<span class="meta-item"><span class="meta-k">方法</span>' + esc(methods.join(' · ')) + '</span>');
     if (s.sample && s.sample.n != null) parts.push('<span class="meta-item"><span class="meta-k">样本</span>n=' + esc(s.sample.n) + (s.sample.interviewees ? '（访谈 ' + esc(s.sample.interviewees) + ' 人）' : '') + '</span>');
     parts.push('<span class="meta-item"><span class="meta-k">时间</span>' + esc(dateRange(s)) + '</span>');
     return '<div class="meta-row">' + parts.join('') + '</div>';
   }
 
   function renderStudiesPage() {
-    var reportCount = STUDIES.filter(function (s) { return !!(s && s.hasReport); }).length;
     var h = '<div class="page">';
     if (!STUDIES.length) {
       h += emptyState('layers', '还没有研究入库', '运行 python tools/build.py 后，研究条目会按阶段展示在这里。');
@@ -763,7 +760,7 @@
     var groups = {};
     STUDIES.forEach(function (s) { (groups[s.stage] = groups[s.stage] || []).push(s); });
     var stageKeys = orderedStages(Object.keys(groups));
-    // 顶部导航已标明「研究」，页面不再重复大标题；阶段筛选 + 总数放在工具栏
+    // 顶部导航已标明「研究」，页面不再重复大标题；工具栏只保留阶段筛选，不展示总数
     h += '<div class="toolbar">';
     h += '<div class="toolbar-left">';
     h += '<div class="seg" role="tablist" aria-label="按调研阶段筛选">';
@@ -775,7 +772,6 @@
     });
     h += '</div>';
     h += '</div>';
-    h += '<div class="toolbar-right"><span class="page-meta">共 <b>' + STUDIES.length + '</b> 项研究 · <b>' + reportCount + '</b> 份数据报告</span></div>';
     h += '</div>';
     stageKeys.forEach(function (k) {
       if (state.s.stage !== 'all' && state.s.stage !== k) return;
@@ -789,9 +785,9 @@
         h += '<div class="study-row-wrap">';
         h += '<div class="study-row">';
         h += '<a class="study-row-main" href="#/studies/' + encodeURIComponent(s.id) + '">';
-        h += '<div class="study-row-topic"><span class="study-row-product">' + esc(s.product || s.id) + '</span>' + methods.map(function (m) { return '<span class="tag">' + esc(m) + '</span>'; }).join('') + '<span class="study-row-flag' + (hasReport ? ' is-on' : '') + '">' + (hasReport ? '含数据报告' : '无数据报告') + '</span></div>';
+        // 卡片三行：标签行（产品 / 方法 / 样本 / 日期 / 问题数）→ 标题行 → 研究目的行；不展示含/无数据报告标签
+        h += '<div class="study-row-topic"><span class="study-row-product">' + esc(s.product || s.id) + '</span>' + methods.map(function (m) { return '<span class="tag">' + esc(m) + '</span>'; }).join('') + (s.sample && s.sample.n != null ? '<span class="tag">n=' + esc(s.sample.n) + '</span>' : '') + '<span class="tag">' + esc(dateRange(s)) + '</span>' + (qCount ? '<span class="tag">' + qCount + ' 个问题</span>' : '') + '</div>';
         h += '<div class="study-row-title">' + esc(s.topic || s.title || s.id) + '</div>';
-        h += '<div class="study-row-meta">' + (s.sample && s.sample.n != null ? '<span>n=' + esc(s.sample.n) + '</span>' : '') + '<span>' + esc(dateRange(s)) + '</span>' + (qCount ? '<span>' + qCount + ' 个问题</span>' : '') + '</div>';
         if (s.researchQuestion) h += '<div class="study-row-q">研究目的：' + richText(s.researchQuestion) + '</div>';
         h += '</a>';
         h += '<div class="study-row-actions">';
@@ -807,7 +803,7 @@
     return h + '</div>';
   }
 
-  function codingHtml(study, item, color) {
+  function codingHtml(study, item, color, opts) {
     var list = arr(study.coding).filter(function (c) { return c.questionId === item.questionId; });
     if (!list.length) return '<div class="chart-empty">该题尚未进行主题编码</div>';
     var sorted = list.slice().sort(function (a, b) { return n(b.pct) - n(a.pct); });
@@ -823,7 +819,8 @@
         if (q) quotes.push({ q: q, theme: c.theme || c.topic || '' });
       });
     });
-    if (quotes.length) {
+    // 原声摘录仅报告页展示；数据分析页编码卡只留图表（2026-12-29 用户反馈）
+    if (quotes.length && (!opts || opts.quotes !== false)) {
       h += '<div class="coding-quotes">';
       quotes.slice(0, 3).forEach(function (x) {
         h += '<blockquote class="mini-quote"><p>' + esc(x.q.text || '') + '</p><footer>' + (x.theme ? '<span class="mini-quote-theme">' + esc(x.theme) + '</span>' : '') + esc(x.q.alias || x.q.speaker || '匿名受访者') + (x.q.context ? ' · ' + esc(x.q.context) : '') + '</footer></blockquote>';
@@ -881,20 +878,21 @@
     return h;
   }
 
-  function studyTopbarHtml(s, tab) {
+  function studyTabsHtml(s, tab) {
     var hasReport = !!s.report;
     var pid = encodeURIComponent(s.id);
-    var h = '<div class="study-topbar no-print">';
-    h += '<nav class="crumbs" aria-label="面包屑"><a href="#/studies">研究</a><span class="crumb-sep">/</span><span>' + esc(stageLabel(s.stage)) + '</span><span class="crumb-sep">/</span><span>' + esc(s.product || s.id) + '</span></nav>';
-    h += '<div class="study-topbar-right">';
+    var h = '<div class="study-topbar-right no-print">';
     h += '<div class="study-tabs" role="tablist" aria-label="研究内容切换">';
     h += '<a class="study-tab' + (tab === 'raw' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'raw') + '" href="#/studies/' + pid + '/raw">' + icon('layers', 15) + ' 源数据</a>';
     h += '<a class="study-tab' + (tab === 'analysis' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'analysis') + '" href="#/studies/' + pid + '">' + icon('chart', 15) + ' 数据分析</a>';
     h += '<a class="study-tab' + (tab === 'report' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'report') + '" href="#/studies/' + pid + '/report">' + icon('file', 15) + ' 数据报告</a>';
     h += '</div>';
     if (tab === 'report' && hasReport) h += '<button type="button" class="btn-primary" id="print-btn" data-action="print">' + icon('printer', 15) + ' 打印 / 导出 PDF</button>';
-    h += '</div></div>';
+    h += '</div>';
     return h;
+  }
+  function studyTopbarHtml(s, tab) {
+    return '<div class="study-topbar no-print">' + studyTabsHtml(s, tab) + '</div>';
   }
 
   /* ---------------- 源数据 ---------------- */
@@ -1043,8 +1041,7 @@
     }
     var src = sourceFor(s);
     var h = '<div class="page source-page">';
-    h += studyTopbarHtml(s, 'raw');
-    h += '<div class="page-head"><div><h1>' + richText(s.title || s.id) + '</h1>' + studyMetaHtml(s) + '</div><button type="button" class="btn-ghost no-print" data-action="feedback" data-type="study" data-id="' + esc(s.id) + '" data-label="研究 · ' + esc(s.title || s.id) + '">' + icon('feedback', 15) + ' 反馈</button></div>';
+    h += '<div class="study-head"><div class="study-head-main"><div class="page-head"><h1>' + richText(s.title || s.id) + '</h1>' + studyMetaHtml(s) + '</div></div>' + studyTabsHtml(s, 'raw') + '</div>';
     if (!src) {
       h += emptyState('layers', '这项研究还没有源数据', '把问卷 / 访谈收回来的原始数据清洗入库后，这里会展示清洗后的数据表、待复核记录与清洗规则。', '<a class="btn-primary" href="#/studies/' + pid + '">查看数据分析</a>');
       return h + '</div>';
@@ -1299,11 +1296,12 @@
         return 'role="button" tabindex="0" data-action="sample-filter" data-qid="' + esc(key) + '" data-opt="' + esc(r.label) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="只看「' + esc(r.label) + '」这部分样本"';
       }
     } : null;
-    var chart = isOpen ? codingHtml(s, item, color) : CH.itemChart(view, null, color, chartOpts);
+    var chart = isOpen ? codingHtml(s, item, color, { quotes: false }) : CH.itemChart(view, null, color, chartOpts);
     var metrics = isOpen ? '' : CH.metrics(view);
     var hl = active ? null : crossHighlight(view, fieldLabels());
     var h = '<article class="card item-card' + (view.filtered ? ' is-subset' : '') + '" data-item-key="' + esc(key) + '">';
-    h += '<div class="item-head"><div class="item-meta"><span class="mono q-id">' + esc(item.questionId || ('Q' + (idx + 1))) + '</span><span class="sep"></span><span>' + esc(isOpen ? '开放题 · 主题编码' : typeLabel(item.type)) + '</span>' + (view.n != null ? '<span class="sep"></span><span>n=' + esc(view.n) + '</span>' : '') + (view.filtered ? '<span class="tag is-accent item-filter-tag">筛选后</span>' : '') + '</div><button type="button" class="icon-btn card-fb" data-action="feedback" data-type="item" data-id="' + esc((s.id || '') + ':' + (key || idx)) + '" data-label="研究题目 · ' + esc(key || '') + '" title="反馈" aria-label="反馈该题">' + icon('feedback', 15) + '</button></div>';
+    // 元信息只保留题型（+筛选后标签）；题号与样本 n 不展示（2026-12-29 用户反馈）
+    h += '<div class="item-head"><div class="item-meta"><span>' + esc(isOpen ? '开放题 · 主题编码' : typeLabel(item.type)) + '</span>' + (view.filtered ? '<span class="tag is-accent item-filter-tag">筛选后</span>' : '') + '</div><button type="button" class="icon-btn card-fb" data-action="feedback" data-type="item" data-id="' + esc((s.id || '') + ':' + (key || idx)) + '" data-label="研究题目 · ' + esc(key || '') + '" title="反馈" aria-label="反馈该题">' + icon('feedback', 15) + '</button></div>';
     h += '<h3 class="item-question">' + itemTitleHtml(item) + '</h3>';
     if (chart) h += '<div class="item-chart">' + chart + '</div>';
     if (metrics) h += metrics;
@@ -1369,12 +1367,9 @@
     var color = stageColor(s.stage);
     var items = arr(s.items);
     var h = '<div class="page">';
-    h += studyTopbarHtml(s, 'analysis');
-    h += '<div class="page-head"><div><h1>' + richText(s.title || s.id) + '</h1>' + studyMetaHtml(s) + '</div><button type="button" class="btn-ghost no-print" data-action="feedback" data-type="study" data-id="' + esc(s.id) + '" data-label="研究 · ' + esc(s.title || s.id) + '">' + icon('feedback', 15) + ' 反馈</button></div>';
-
-    if (s.researchQuestion) {
-      h += '<section class="rq-block"><div class="rq-label">研究目的</div><blockquote class="rq-text">' + richText(s.researchQuestion) + '</blockquote></section>';
-    }
+    // 头部行：标题左、页签右，顶端对齐；研究目的入口卡片已展示，详情页不重复（2026-12-29 用户反馈）
+    h += '<div class="study-head"><div class="study-head-main"><div class="page-head"><h1>' + richText(s.title || s.id) + '</h1>' + studyMetaHtml(s) + '</div>';
+    h += '</div>' + studyTabsHtml(s, 'analysis') + '</div>';
 
     // 逐题分析：按问卷分组（基础信息 / 各功能模块），一行多图；支持按基本信息选项筛选子样本
     var groups = itemGroups(s, items);
@@ -1384,7 +1379,7 @@
     var fids = filterableIds(groups);
     var ctx = { filters: filters, rows: rows, filterableIds: fids };
     if (filters.length && src) h += sampleBarHtml(s, src, filters, rows);
-    h += '<section class="section"><h2 class="section-title">逐题分析<span class="section-count">' + items.length + ' 题 · ' + groups.length + ' 个分组' + (filters.length ? ' · 筛选样本 n=' + rows.length : '') + '</span></h2>';
+    h += '<section class="section">';
     if (!items.length) {
       h += '<div class="card"><div class="chart-empty">暂无逐题分析数据</div></div>';
     } else {
@@ -1484,7 +1479,10 @@
       h += '<section class="section"><h2 class="section-title">关键图表</h2><div class="report-grid">';
       charts.forEach(function (x) {
         var item = x.item, cfg = x.cfg;
-        var chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, cfg.chart, color);
+        // 报告为摘要版：>7 段环形改条形；>7 选项条形只展示前 6（2026-12-29 用户反馈，对齐手语报告版式）
+        var hint = cfg.chart;
+        if (hint === 'donut' && arr(item.stats).length > 7) hint = 'bar';
+        var chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, hint, color, { maxRows: 6 });
         h += '<article class="card chart-card"><div class="chart-head"><span class="mono">' + esc(itemKey(item)) + '</span><span>' + esc(typeLabel(item.type)) + '</span></div><h3 class="chart-question">' + itemTitleHtml(item) + '</h3><div class="chart-body">' + chart + '</div>' + (cfg.insight ? '<p class="chart-insight">' + esc(cfg.insight) + '</p>' : '') + '</article>';
       });
       h += '</div></section>';

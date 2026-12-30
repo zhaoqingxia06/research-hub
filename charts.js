@@ -42,6 +42,12 @@
     opts = opts || {};
     rows = arr(rows);
     if (!rows.length) return '<div class="chart-empty">暂无数据</div>';
+    // 报告摘要视图：选项 >7 时只展示占比前 6，其余一行说明（2026-12-29 用户反馈：报告卡片紧凑）
+    var more = 0;
+    if (opts.maxRows && rows.length > opts.maxRows + 1) {
+      more = rows.length - opts.maxRows;
+      rows = rows.slice().sort(function (a, b) { return n(b.value) - n(a.value); }).slice(0, opts.maxRows);
+    }
     var max = opts.max || 0;
     rows.forEach(function (r) { if (n(r.value) > max) max = n(r.value); });
     if (!max) max = 100;
@@ -60,6 +66,7 @@
       h += '</div>';
     });
     h += '</div>';
+    if (more) h += '<div class="chart-more-note">其余 ' + more + ' 个选项 · 完整分布见数据分析</div>';
     return h;
   };
 
@@ -318,7 +325,7 @@
       var rows = arr(item.stats).map(function (s) {
         return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: s.count != null ? s.count + ' 人' : '' };
       });
-      return CH.bars(rows, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected });
+      return CH.bars(rows, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows });
     }
     if (item.type === 'scale') return CH.scale(item);
     if (item.type === 'nps') return CH.nps(item);
@@ -335,7 +342,7 @@
       if (r != null) sub = '均位 ' + f1(r);
       return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: sub };
     });
-    return CH.bars(rows2, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected });
+    return CH.bars(rows2, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows });
   };
 
   window.ResearchCharts = CH;
