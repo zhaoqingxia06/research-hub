@@ -466,11 +466,27 @@
     items.forEach(function (q, i) { lines.push(questionPlain(q, i)); lines.push(''); });
     return lines.join('\n').trim() + '\n';
   }
+  function planRationale(meta) {
+    var plan = meta && meta.plan;
+    if (!plan || !plan.rationale) return null;
+    var r = plan.rationale[meta.mode];
+    if (!r || !arr(r.steps).length) return null;
+    return { question: plan.rationale.question || '', logic: r.logic || '', steps: arr(r.steps), output: r.output || '' };
+  }
+  function rationaleFlowText(r) {
+    return r.steps.map(function (s, i) { return pad2(i + 1) + ' ' + s.group; }).join(' → ');
+  }
   function exportMarkdown(meta, groups) {
     var total = 0;
     groups.forEach(function (g) { total += g.items.length; });
     var lines = ['# ' + meta.title];
     if (meta.goal) lines.push('', '> 研究目的：' + meta.goal);
+    var r0 = planRationale(meta);
+    if (r0) {
+      lines.push('', '> 设计思路（' + MODULE_META[meta.mode].label + '）：' + r0.logic);
+      lines.push('> 流程：' + rationaleFlowText(r0));
+      if (r0.output) lines.push('> 产出：' + r0.output);
+    }
     lines.push('', '共 ' + total + ' 题', '');
     groups.forEach(function (g) {
       lines.push('## ' + g.title);
@@ -483,6 +499,12 @@
     var lines = [];
     if (meta.title) lines.push(meta.title);
     if (meta.goal) lines.push('研究目的：' + meta.goal);
+    var r0 = planRationale(meta);
+    if (r0) {
+      lines.push('设计思路（' + MODULE_META[meta.mode].label + '）：' + r0.logic);
+      lines.push('流程：' + rationaleFlowText(r0));
+      if (r0.output) lines.push('产出：' + r0.output);
+    }
     lines.push('');
     var idx = 0;
     groups.forEach(function (g) {
@@ -613,28 +635,48 @@
     return h;
   }
 
+  function designFlowHtml(meta) {
+    var r = planRationale(meta);
+    if (!r) return '';
+    var arrowDown = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+    var h = '<div class="design-flow" aria-label="设计思路流程图">';
+    h += '<div class="design-flow-head"><span class="design-flow-kicker">' + icon('chart', 14) + ' 设计思路</span><span class="design-flow-mode">' + esc(MODULE_META[meta.mode].label) + '方案 · ' + (meta.mode === 'survey' ? '定量' : '定性') + '</span></div>';
+    if (r.logic) h += '<p class="design-flow-logic"><span class="df-k">设计逻辑</span>' + richText(r.logic) + '</p>';
+    h += '<div class="design-flow-chart" role="list" aria-label="设计思路流程">';
+    if (r.question) h += '<div class="df-start" role="listitem"><span class="df-tag">要回答的问题</span><p>' + richText(r.question) + '</p></div><div class="df-connector" aria-hidden="true">' + arrowDown + '</div>';
+    h += '<div class="df-steps" role="list">';
+    r.steps.forEach(function (st, i) {
+      if (i > 0) h += '<span class="df-arrow" aria-hidden="true">' + icon('arrow', 14) + '</span>';
+      h += '<div class="df-step" role="listitem" data-design-step="' + (i + 1) + '"><div class="df-step-head"><span class="df-num">' + pad2(i + 1) + '</span><b>' + esc(st.group || '') + '</b></div><p>' + richText(st.why || '') + '</p></div>';
+    });
+    h += '</div>';
+    if (r.output) h += '<div class="df-connector" aria-hidden="true">' + arrowDown + '</div><div class="df-out" role="listitem"><span class="df-tag">产出</span><p>' + richText(r.output) + '</p></div>';
+    h += '</div>';
+    h += '</div>';
+    return h;
+  }
+
   function planHeadHtml(meta, groups, totalCount) {
     var commonCount = 0, stageCount = 0;
     groups.forEach(function (g) {
       if (g.kind === 'common') commonCount += g.ids.length; else stageCount += g.ids.length;
     });
     var h = '<section class="plan-head ' + stageClass(meta.stage) + '">';
+    h += '<div class="plan-head-top">';
     h += '<div class="plan-head-main">';
     h += '<div class="plan-eyebrow"><span class="tag ' + stageClass(meta.stage) + '">' + esc(stageLabel(meta.stage)) + '</span><span class="tag">' + esc(MODULE_META[meta.mode].label) + '</span><span class="tag tag-kind">推荐方案</span></div>';
     h += '<h2 class="plan-title">' + esc(meta.title) + '</h2>';
     if (meta.goal) h += '<p class="plan-goal">' + richText(meta.goal) + '</p>';
-    h += '<div class="plan-flow" aria-label="方案逻辑顺序">';
-    groups.forEach(function (g, i) {
-      h += '<span class="plan-flow-step"><b>' + pad2(i + 1) + '</b>' + esc(g.label) + '</span>';
-    });
-    h += '</div>';
-    h += '<div class="plan-summary">共 <b>' + totalCount + '</b> 题 · 通用 <b>' + commonCount + '</b> 题 + ' + esc(stageLabel(meta.stage)) + ' <b>' + stageCount + '</b> 题 · 已按逻辑顺序排列并默认勾选</div>';
     h += '</div>';
     h += '<div class="plan-actions no-print">';
     h += '<button type="button" class="btn-primary btn-sm" data-action="copy-plan">' + icon('copy', 14) + ' 复制整套方案</button>';
     h += '<button type="button" class="btn-ghost btn-sm" data-action="export-plan-md">' + icon('download', 14) + ' 导出 .md</button>';
     h += '<button type="button" class="btn-ghost btn-sm" data-action="export-plan-doc">' + icon('file', 14) + ' 导出 Word</button>';
-    h += '</div></section>';
+    h += '</div>';
+    h += '</div>';
+    h += designFlowHtml(meta);
+    h += '<div class="plan-summary">共 <b>' + totalCount + '</b> 题 · 通用 <b>' + commonCount + '</b> 题 + ' + esc(stageLabel(meta.stage)) + ' <b>' + stageCount + '</b> 题 · 已按逻辑顺序排列并默认勾选</div>';
+    h += '</section>';
     return h;
   }
 
@@ -2249,7 +2291,9 @@
       if (!pGroups3.length) { toast('当前阶段没有可用题目'); return; }
       var count3 = pGroups3.reduce(function (a, g) { return a + g.items.length; }, 0);
       var title3 = pMeta3.title + '（' + count3 + ' 题）';
-      var body3 = '<h1>' + esc(pMeta3.title) + '</h1>' + (pMeta3.goal ? '<p>' + esc('研究目的：' + pMeta3.goal) + '</p>' : '') + questionDocBody(pGroups3);
+      var r3 = planRationale(pMeta3);
+      var design3 = r3 ? '<p><b>' + esc('设计思路（' + MODULE_META[pMeta3.mode].label + '）：') + '</b>' + esc(r3.logic) + '</p><p>' + esc('流程：' + rationaleFlowText(r3)) + '</p>' + (r3.output ? '<p>' + esc('产出：' + r3.output) + '</p>' : '') : '';
+      var body3 = '<h1>' + esc(pMeta3.title) + '</h1>' + (pMeta3.goal ? '<p>' + esc('研究目的：' + pMeta3.goal) + '</p>' : '') + design3 + questionDocBody(pGroups3);
       download('research-hub-' + pMeta3.title + '.doc', docHtml(title3, body3), 'application/msword');
       toast('已导出方案 Word（' + count3 + ' 题）');
     } else if (action === 'copy-plan-group') {
