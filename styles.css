@@ -1497,18 +1497,22 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
 .user-table tbody tr:hover td, .user-table tbody tr:hover th { background: color-mix(in oklch, var(--surface-2) 55%, transparent); }
 .user-table .ut-col-user { position: sticky; left: 0; z-index: 1; min-width: 240px; max-width: 320px; background: var(--surface); }
 .user-table thead .ut-col-user { z-index: 3; background: var(--surface-2); }
+.ut-head-user { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.ut-head-user .name-switch-sm { height: 26px; padding: 0 8px; gap: 6px; font-size: 12px; font-weight: 500; }
+.ut-head-user .name-switch-sm .switch-track { width: 26px; height: 16px; }
+.ut-head-user .name-switch-sm .switch-thumb { width: 12px; height: 12px; }
+.ut-head-user .name-switch-sm input:checked + .switch-track .switch-thumb { transform: translateX(10px); }
 .ut-user { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; }
 .ut-user:hover { text-decoration: none; }
 .ut-user:hover .user-alias { text-decoration: underline; text-underline-offset: 3px; }
 .ut-user-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ut-realname { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .ut-realname .rn-value { font-size: 15px; font-weight: 600; line-height: 1.3; }
-.ut-realname .rn-toggle-ico { gap: 0; min-width: 28px; justify-content: center; }
 .ut-name-link { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; color: inherit; }
 .ut-name-link:hover { text-decoration: none; }
-.ut-name-link:hover .rn-value, .ut-name-link:hover .user-alias { text-decoration: underline; text-underline-offset: 3px; color: var(--link); }
-.ut-name-link-hidden .ut-name-hidden { font-size: 13px; color: var(--fg-subtle); }
-.ut-name-link-hidden:hover .ut-name-hidden { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.ut-name-link:hover .user-alias { text-decoration: underline; text-underline-offset: 3px; color: var(--link); }
+.ut-name-link-hidden .ut-name-masked { font-size: 15px; color: var(--fg-muted); letter-spacing: 0.12em; font-weight: 500; }
+.ut-name-link-hidden:hover .ut-name-masked { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 /* 真实姓名：密码样式遮挡，点击眼睛按钮才显示 */
 .rn-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .rn-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -1529,7 +1533,7 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
 .user-table .ut-col-fb .icon-btn:hover, .user-table .ut-col-fb .icon-btn:focus-visible { opacity: 1; }
 .user-table-hint { margin: 8px 2px 0; font-size: 12.5px; color: var(--fg-subtle); }
 
-/* 名称总开关：关闭时隐藏用户名称（卡片视图隐藏代号；列表视图由 listNameHtml 输出「已隐藏」占位链接） */
+/* 名称总开关：关闭时隐藏用户名称（卡片视图隐藏代号；列表视图由 listNameHtml 输出 •••••• 遮挡链接） */
 .user-grid.no-names .user-alias { display: none; }
 
 .user-hero { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
@@ -1983,7 +1987,7 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
   .brand { min-width: 44px; min-height: 44px; }
   .crumbs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
   .ut-name-link { display: flex; align-items: center; min-height: 44px; }
-  .ut-realname .rn-toggle-ico { min-width: 44px; min-height: 44px; }
+  .ut-head-user .name-switch-sm { height: 44px; padding: 0 10px; }
   .src-table td, .src-table th { padding-top: 14px; padding-bottom: 14px; }
   .bar-row.is-filterable { min-height: 44px; padding: 8px 4px; margin: 0 -4px; }
 }

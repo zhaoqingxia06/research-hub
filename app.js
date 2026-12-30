@@ -1934,26 +1934,18 @@
     var label = on ? '隐藏真实姓名' : '显示真实姓名';
     return '<button type="button" class="rn-toggle' + (on ? ' is-on' : '') + '" data-action="u-reveal-name" data-id="' + esc(u.id || '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + label + '" title="' + (on ? '点击隐藏真实姓名' : '点击显示真实姓名') + '"><span class="rn-value' + (on ? '' : ' is-masked') + '">' + (on ? esc(rn) : '••••••') + '</span><span class="rn-ico">' + icon(on ? 'eyeOff' : 'eye', 14) + '</span></button>';
   }
-  /* 列表视图用户列：代号 alias（可见、非敏感）+ 遮挡值 ••••••/显示后的真实姓名，整段链接到详情；
-     眼睛图标为独立显示/隐藏按钮；不展示 summary 一句话画像（2026-12-30 用户反馈，卡片视图与详情页保留）。
-     可访问名称含 alias 以区分各行（REV-39/40）；关闭「显示名称」时显示「已隐藏」占位链接（REV-41）。 */
-  function listNameHtml(u) {
+  /* 列表视图用户列：只显示一个名称（代号 alias，非敏感）并链接到详情，行内不放开关；
+     「显示名称」总开关统一放在「用户」列表头（userTableHtml），关闭时该列显示 •••••• 遮挡。
+     不展示 summary 一句话画像（2026-12-30 用户反馈，卡片视图与详情页保留）；真实姓名仍在详情页眼睛查看。 */
+  function listNameHtml(u, idx) {
     var alias = u.alias || u.id || '?';
-    var rn = String(u.realName || '').trim();
     var href = '#/users/' + encodeURIComponent(u.id || '');
     if (!usersShowNames()) {
-      return '<a class="ut-name-link ut-name-link-hidden" href="' + href + '" title="查看用户档案（已隐藏）" aria-label="查看用户档案（已隐藏）"><span class="ut-name-hidden">已隐藏</span></a>';
+      var hidLabel = '查看第 ' + ((idx || 0) + 1) + ' 行用户档案（已隐藏）';
+      return '<a class="ut-name-link ut-name-link-hidden" href="' + href + '" title="' + hidLabel + '" aria-label="' + hidLabel + '"><span class="ut-name-masked" aria-hidden="true">••••••</span></a>';
     }
-    var aliasHtml = '<span class="user-alias">' + esc(alias) + '</span>';
-    if (!rn) {
-      var onlyLabel = '查看 ' + alias + ' 的用户档案';
-      return '<a class="ut-name-link" href="' + href + '" title="' + esc(onlyLabel) + '" aria-label="' + esc(onlyLabel) + '">' + aliasHtml + '</a>';
-    }
-    var on = !!(state.u.reveal && state.u.reveal[u.id]);
-    var viewLabel = '查看 ' + alias + (on ? '（' + rn + '）' : '') + ' 的用户档案';
-    var label = (on ? '隐藏 ' : '显示 ') + alias + ' 的真实姓名';
-    return '<a class="ut-name-link" href="' + href + '" title="' + esc(viewLabel) + '" aria-label="' + esc(viewLabel) + '">' + aliasHtml + '<span class="rn-value' + (on ? '' : ' is-masked') + '">' + (on ? esc(rn) : '••••••') + '</span></a>' +
-      '<button type="button" class="rn-toggle rn-toggle-ico' + (on ? ' is-on' : '') + '" data-action="u-reveal-name" data-id="' + esc(u.id || '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc('点击' + label) + '"><span class="rn-ico">' + icon(on ? 'eyeOff' : 'eye', 14) + '</span></button>';
+    var label = '查看 ' + alias + ' 的用户档案';
+    return '<a class="ut-name-link" href="' + href + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="user-alias">' + esc(alias) + '</span></a>';
   }
   function userCardHtml(u, i) {
     var alias = u.alias || u.id || '?';
@@ -1982,14 +1974,15 @@
   function userTableHtml(list) {
     var dims = userDims();
     var h = '<div class="user-table-scroll"><table class="user-table"><thead><tr>';
-    h += '<th class="ut-col-user" scope="col">用户</th>';
+    var namesOn = usersShowNames();
+    h += '<th class="ut-col-user" scope="col"><div class="ut-head-user"><span class="ut-head-label">用户</span><label class="name-switch name-switch-sm" title="关闭后隐藏用户名称（显示为 ••••••）"><input type="checkbox" role="switch" id="u-names" data-action="u-names"' + (namesOn ? ' checked' : '') + '><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">显示名称</span></label></div></th>';
     dims.forEach(function (d) { h += '<th scope="col">' + esc(d.label) + '</th>'; });
     h += '<th scope="col">参与研究</th><th class="ut-col-fb" scope="col" aria-label="反馈"></th></tr></thead><tbody>';
     list.forEach(function (u, i) {
       var alias = u.alias || u.id || '?';
       var studyCount = arr(u.studies).length;
       h += '<tr class="user-row" data-user="' + esc(u.id || '') + '">';
-      h += '<th class="ut-col-user" scope="row"><div class="ut-user"><span class="ut-user-main"><span class="ut-realname">' + listNameHtml(u) + '</span></span></div></th>';
+      h += '<th class="ut-col-user" scope="row"><div class="ut-user"><span class="ut-user-main"><span class="ut-realname">' + listNameHtml(u, i) + '</span></span></div></th>';
       dims.forEach(function (d) { h += userTableCellHtml(u, i, d); });
       h += '<td><span class="ut-studies" title="参与研究 ' + studyCount + ' 项">' + studyCount + ' 项</span></td>';
       h += '<td class="ut-col-fb"><button type="button" class="icon-btn" data-action="feedback" data-type="user" data-id="' + esc(u.id || '') + '" data-label="用户 · ' + esc(alias) + '" title="反馈" aria-label="反馈用户 ' + esc(alias) + '">' + icon('feedback', 15) + '</button></td>';
@@ -2032,8 +2025,7 @@
     h += '<div class="users-layout' + (collapsed ? ' is-collapsed' : '') + '">';
     h += '<aside class="filter-panel" aria-label="用户筛选"><div class="filter-head"><span>筛选' + fBadge + '</span><span class="filter-head-actions"><button type="button" class="link-btn" data-action="clear-u-filters">清空</button><button type="button" class="link-btn" data-action="u-filter-toggle" aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="user-panel">收起</button></span></div><div id="user-panel">' + renderUserPanel() + '</div></aside>';
     var uView = usersView();
-    var uNames = usersShowNames();
-    h += '<section class="users-main"><div class="users-meta"><span id="user-count" class="users-count"></span><div class="users-tools"><button type="button" class="btn-ghost filter-toggle-btn" data-action="u-filter-toggle" aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="user-panel" title="显示 / 收起左侧筛选面板">' + icon('layers', 14) + '<span class="u-ft-label">' + (collapsed ? '筛选' : '收起筛选') + '</span>' + fBadge + '</button><div class="seg seg-sm" role="group" aria-label="用户视图"><button type="button" class="seg-btn' + (uView === 'card' ? ' is-active' : '') + '" aria-pressed="' + (uView === 'card') + '" data-action="u-view" data-view="card">卡片</button><button type="button" class="seg-btn' + (uView === 'list' ? ' is-active' : '') + '" aria-pressed="' + (uView === 'list') + '" data-action="u-view" data-view="list">列表</button></div><label class="name-switch" title="关闭后隐藏用户名称（代号）"><input type="checkbox" role="switch" id="u-names" data-action="u-names"' + (uNames ? ' checked' : '') + '><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">显示名称</span></label><label class="search search-sm"><span class="search-ico">' + icon('search', 14) + '</span><input id="u-search" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索名称、摘要或标签" value="' + esc(state.u.search) + '" aria-label="搜索用户"></label></div></div><div class="user-grid" id="user-grid"></div></section>';
+    h += '<section class="users-main"><div class="users-meta"><span id="user-count" class="users-count"></span><div class="users-tools"><button type="button" class="btn-ghost filter-toggle-btn" data-action="u-filter-toggle" aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="user-panel" title="显示 / 收起左侧筛选面板">' + icon('layers', 14) + '<span class="u-ft-label">' + (collapsed ? '筛选' : '收起筛选') + '</span>' + fBadge + '</button><div class="seg seg-sm" role="group" aria-label="用户视图"><button type="button" class="seg-btn' + (uView === 'card' ? ' is-active' : '') + '" aria-pressed="' + (uView === 'card') + '" data-action="u-view" data-view="card">卡片</button><button type="button" class="seg-btn' + (uView === 'list' ? ' is-active' : '') + '" aria-pressed="' + (uView === 'list') + '" data-action="u-view" data-view="list">列表</button></div><label class="search search-sm"><span class="search-ico">' + icon('search', 14) + '</span><input id="u-search" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜索名称、摘要或标签" value="' + esc(state.u.search) + '" aria-label="搜索用户"></label></div></div><div class="user-grid" id="user-grid"></div></section>';
     h += '</div>';
     return h + '</div>';
   }
