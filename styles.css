@@ -1883,3 +1883,6 @@ a.quote-link:hover { text-decoration: none; border-color: var(--border-strong); 
 
 /* 矩阵子题 variant 标题 */
 .item-variant { font-weight: 500; color: var(--accent-strong); }
+
+/* 2026-12-30 报告摘要版：图表题号/题型元信息在报告页不展示（完整卡片见数据分析页），减少与结论重复的杂讯 */
+.report-page .chart-head { display: none; }

@@ -62,11 +62,11 @@
       h += '<div class="bar-row' + (top ? ' is-top' : '') + (attrs ? ' is-filterable' : '') + (sel ? ' is-selected' : '') + '" style="--i:' + i + '"' + (attrs ? ' ' + attrs : '') + '>';
       h += '<div class="bar-label" title="' + esc(r.label) + '">' + esc(r.label) + '</div>';
       h += '<div class="bar-track"><div class="bar-fill" style="--w:' + w.toFixed(2) + '%"></div></div>';
-      h += '<div class="bar-val"><b>' + esc(display) + '</b>' + (r.sub ? '<span>' + esc(r.sub) + '</span>' : '') + '</div>';
+      h += '<div class="bar-val"><b>' + esc(display) + '</b>' + (r.sub && !opts.compact ? '<span>' + esc(r.sub) + '</span>' : '') + '</div>';
       h += '</div>';
     });
     h += '</div>';
-    if (more) h += '<div class="chart-more-note">其余 ' + more + ' 个选项 · 完整分布见数据分析</div>';
+    if (more) h += '<div class="chart-more-note">其余 ' + more + ' 个选项</div>';
     return h;
   };
 
@@ -98,14 +98,22 @@
   }
   CH.scaleStats = scaleStats;
 
-  CH.scale = function (item) {
+  CH.scale = function (item, opts) {
+    opts = opts || {};
     var st = scaleStats(item);
     if (!st.sc.length) return '<div class="chart-empty">暂无数据</div>';
     var h = '<div class="scale-chart">';
     h += '<div class="metrics">';
-    h += '<div class="metric"><span class="metric-label">均值</span><b class="metric-num">' + f2(st.mean) + '</b><span class="metric-sub">满分 5</span></div>';
-    h += '<div class="metric"><span class="metric-label">前两项占比</span><b class="metric-num">' + f1(st.top2) + '%</b><span class="metric-sub">4–5 分占比</span></div>';
-    h += '<div class="metric"><span class="metric-label">低分占比</span><b class="metric-num">' + f1(st.bottom2) + '%</b><span class="metric-sub">1–2 分占比</span></div>';
+    if (opts.compact) {
+      // 报告摘要版：保留 3 个关键指标，去掉重复的口径副标（均值 5 分制 / 4–5 分 / 1–2 分）
+      h += '<div class="metric"><span class="metric-label">均值</span><b class="metric-num">' + f2(st.mean) + '</b><span class="metric-sub">/ 5</span></div>';
+      h += '<div class="metric"><span class="metric-label">4–5 分</span><b class="metric-num">' + f1(st.top2) + '%</b></div>';
+      h += '<div class="metric"><span class="metric-label">1–2 分</span><b class="metric-num">' + f1(st.bottom2) + '%</b></div>';
+    } else {
+      h += '<div class="metric"><span class="metric-label">均值</span><b class="metric-num">' + f2(st.mean) + '</b><span class="metric-sub">满分 5</span></div>';
+      h += '<div class="metric"><span class="metric-label">前两项占比</span><b class="metric-num">' + f1(st.top2) + '%</b><span class="metric-sub">4–5 分占比</span></div>';
+      h += '<div class="metric"><span class="metric-label">低分占比</span><b class="metric-num">' + f1(st.bottom2) + '%</b><span class="metric-sub">1–2 分占比</span></div>';
+    }
     h += '</div>';
     h += '<div class="stack-bar" role="img" aria-label="量表分布">';
     st.sc.forEach(function (s, i) {
@@ -118,7 +126,7 @@
     st.sc.forEach(function (s) {
       var pct = (st.useCount ? s.count / st.total : s.pct / st.total) * 100;
       var ci = Math.min(4, Math.max(0, Math.round(((s.score - 1) / 4) * 4)));
-      h += '<span class="legend-item"><i class="dot" style="background:' + SCORE_COLORS[ci] + '"></i>' + esc(s.label) + ' <b>' + f1(pct) + '%</b>' + (st.useCount ? ' <em>' + s.count + ' 人</em>' : '') + '</span>';
+      h += '<span class="legend-item"><i class="dot" style="background:' + SCORE_COLORS[ci] + '"></i>' + esc(s.label) + ' <b>' + f1(pct) + '%</b>' + (st.useCount && !opts.compact ? ' <em>' + s.count + ' 人</em>' : '') + '</span>';
     });
     h += '</div></div>';
     return h;
@@ -156,7 +164,8 @@
   }
   CH.npsStats = npsStats;
 
-  CH.nps = function (item) {
+  CH.nps = function (item, opts) {
+    opts = opts || {};
     var st = npsStats(item);
     if (!st.g.promoter && !st.g.passive && !st.g.detractor) return '<div class="chart-empty">暂无数据</div>';
     var npsTxt = Math.abs(st.nps - Math.round(st.nps)) < 0.05 ? String(Math.round(st.nps)) : f1(st.nps);
@@ -178,16 +187,17 @@
     h += '</div>';
     h += '<div class="stack-legend">';
     rows.forEach(function (r) {
-      h += '<span class="legend-item"><i class="dot" style="background:' + NPS_COLORS[r.key] + '"></i>' + esc(r.label) + ' <b>' + f1(r.pct) + '%</b>' + (st.useCount && r.stat ? ' <em>' + n(r.stat.count) + ' 人</em>' : '') + '</span>';
+      h += '<span class="legend-item"><i class="dot" style="background:' + NPS_COLORS[r.key] + '"></i>' + esc(r.label) + ' <b>' + f1(r.pct) + '%</b>' + (st.useCount && r.stat && !opts.compact ? ' <em>' + n(r.stat.count) + ' 人</em>' : '') + '</span>';
     });
     h += '</div></div></div>';
     return h;
   };
 
   /* ---------- 通用堆叠条（报告 stack 图） ---------- */
-  CH.stack = function (item, color) {
-    if (item.type === 'nps') return CH.nps(item);
-    if (item.type === 'scale') return CH.scale(item);
+  CH.stack = function (item, color, opts) {
+    opts = opts || {};
+    if (item.type === 'nps') return CH.nps(item, opts);
+    if (item.type === 'scale') return CH.scale(item, opts);
     var stats = arr(item.stats);
     if (!stats.length) return '<div class="chart-empty">暂无数据</div>';
     var total = stats.reduce(function (a, b) { return a + n(b.count); }, 0);
@@ -203,14 +213,15 @@
     h += '</div><div class="stack-legend">';
     stats.forEach(function (s, i) {
       var pct = (useCount ? n(s.count) / total : n(s.pct) / total) * 100;
-      h += '<span class="legend-item"><i class="dot" style="background:' + pal[i % pal.length] + '"></i>' + esc(s.label) + ' <b>' + f1(pct) + '%</b>' + (useCount ? ' <em>' + n(s.count) + ' 人</em>' : '') + '</span>';
+      h += '<span class="legend-item"><i class="dot" style="background:' + pal[i % pal.length] + '"></i>' + esc(s.label) + ' <b>' + f1(pct) + '%</b>' + (useCount && !opts.compact ? ' <em>' + n(s.count) + ' 人</em>' : '') + '</span>';
     });
     h += '</div></div>';
     return h;
   };
 
   /* ---------- 环形图 ---------- */
-  CH.donut = function (item, color) {
+  CH.donut = function (item, color, opts) {
+    opts = opts || {};
     var stats = arr(item.stats);
     if (!stats.length) return '<div class="chart-empty">暂无数据</div>';
     var total = stats.reduce(function (a, b) { return a + n(b.count); }, 0);
@@ -231,15 +242,18 @@
     });
     var top = stats[0];
     var topPct = (useCount ? n(top.count) / total : n(top.pct) / total) * 100;
-    h += '<text x="60" y="57" text-anchor="middle" class="donut-num">' + f1(topPct) + '%</text>';
-    // 环心小字：在第一个标点处断句，避免「非常愿意，会」这种半截词
-    var cap = String(top.label || '').split(/[，,、：:（(]/)[0].trim();
-    if (cap.length > 6) cap = cap.slice(0, 5) + '…';
-    h += '<text x="60" y="72" text-anchor="middle" class="donut-cap">' + esc(cap) + '</text>';
+    // 报告摘要版：环心占比/标签与下方图例首行重复，compact 时不画环心文字
+    if (!opts.compact) {
+      h += '<text x="60" y="57" text-anchor="middle" class="donut-num">' + f1(topPct) + '%</text>';
+      // 环心小字：在第一个标点处断句，避免「非常愿意，会」这种半截词
+      var cap = String(top.label || '').split(/[，,、：:（(]/)[0].trim();
+      if (cap.length > 6) cap = cap.slice(0, 5) + '…';
+      h += '<text x="60" y="72" text-anchor="middle" class="donut-cap">' + esc(cap) + '</text>';
+    }
     h += '</svg><div class="donut-legend">';
     stats.forEach(function (s, i) {
       var pct = (useCount ? n(s.count) / total : n(s.pct) / total) * 100;
-      h += '<div class="legend-row"><i class="dot" style="background:' + pal[i % pal.length] + '"></i><span class="legend-name">' + esc(s.label) + '</span><b>' + f1(pct) + '%</b>' + (useCount ? '<em>' + n(s.count) + ' 人</em>' : '') + '</div>';
+      h += '<div class="legend-row"><i class="dot" style="background:' + pal[i % pal.length] + '"></i><span class="legend-name">' + esc(s.label) + '</span><b>' + f1(pct) + '%</b>' + (useCount && !opts.compact ? '<em>' + n(s.count) + ' 人</em>' : '') + '</div>';
     });
     h += '</div></div>';
     return h;
@@ -318,7 +332,7 @@
         h += '<span class="mini-label" title="' + esc(g.label) + '">' + esc(g.label) + '</span>';
         h += '<span class="mini-track"><span class="mini-fill" style="--w:' + w.toFixed(2) + '%;--bar-color:' + color + '"></span></span>';
         h += '<span class="mini-val">' + (low ? '样本不足' : esc(compareVal(g))) + '</span>';
-        h += '<span class="mini-n">n=' + esc(g.n) + '</span>';
+        if (!opts.compact) h += '<span class="mini-n">n=' + esc(g.n) + '</span>';
         h += '</div>';
       });
       h += '</div>';
@@ -363,20 +377,20 @@
     if (!item) return '';
     if (item.type === 'open') return '';
     opts = opts || {};
-    if (hint === 'donut') return CH.donut(item, color);
-    if (hint === 'stack') return CH.stack(item, color);
+    if (hint === 'donut') return CH.donut(item, color, opts);
+    if (hint === 'stack') return CH.stack(item, color, opts);
     if (hint === 'bar') {
-      if (item.type === 'nps') return CH.nps(item);
+      if (item.type === 'nps') return CH.nps(item, opts);
       // 多选题：按占比降序（首行高亮即最大值；与数据分析页口径一致）
       var bstats = arr(item.stats).slice();
       if (item.type === 'multi') bstats.sort(function (a, b) { return n(b.pct) - n(a.pct); });
       var rows = bstats.map(function (s) {
         return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: s.count != null ? s.count + (item.countUnit || ' 人') : '' };
       });
-      return CH.bars(rows, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows });
+      return CH.bars(rows, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows, compact: opts.compact });
     }
-    if (item.type === 'scale') return CH.scale(item);
-    if (item.type === 'nps') return CH.nps(item);
+    if (item.type === 'scale') return CH.scale(item, opts);
+    if (item.type === 'nps') return CH.nps(item, opts);
     var stats = arr(item.stats).slice();
     if (item.type === 'multi') stats.sort(function (a, b) { return n(b.pct) - n(a.pct); });
     if (item.type === 'ranking') {
@@ -390,7 +404,7 @@
       if (r != null) sub = '均位 ' + f1(r);
       return { label: s.label, value: n(s.pct), display: f1(s.pct) + '%', sub: sub };
     });
-    return CH.bars(rows2, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows });
+    return CH.bars(rows2, { aria: item.question || '条形图', rowAttrs: opts.rowAttrs, selected: opts.selected, maxRows: opts.maxRows, compact: opts.compact });
   };
 
   window.ResearchCharts = CH;

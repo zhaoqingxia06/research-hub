@@ -858,7 +858,7 @@
       return { label: c.theme || c.topic || c.label || '未命名主题', value: n(c.pct), display: f1(c.pct) + '%', sub: (c.count != null ? n(c.count) + ' 人' : '') };
     });
     var h = '<div class="coding-wrap">';
-    h += '<div class="coding-bars">' + CH.bars(rows, { max: 100, aria: '主题编码占比', color: color || 'var(--accent)' }) + '</div>';
+    h += '<div class="coding-bars">' + CH.bars(rows, { max: 100, aria: '主题编码占比', color: color || 'var(--accent)', compact: !!(opts && opts.compact) }) + '</div>';
     var quotes = [];
     sorted.forEach(function (c) {
       arr(c.quotes).forEach(function (qid) {
@@ -1556,7 +1556,6 @@
     h += '<h1 class="report-headline">' + esc(r.headline || s.title || s.id) + '</h1>';
     if (r.subhead) h += '<p class="report-subhead">' + esc(r.subhead) + '</p>';
     if (s.researchQuestion) h += '<p class="report-rq"><span class="report-rq-k">研究目的</span>' + richText(s.researchQuestion) + '</p>';
-    h += '<div class="report-cover-stats"><span><b>' + keyFindings.length + '</b> 条核心结论</span><span><b>' + arr(r.charts).length + '</b> 张关键图表</span>' + (s.sample && s.sample.n != null ? '<span><b>' + esc(s.sample.n) + '</b> 位样本</span>' : '') + '</div>';
     h += '</header>';
 
     // 图表解析（ref 按 item key；纯 qid 仅在该题无歧义、只有一个 item 时回退）
@@ -1581,12 +1580,16 @@
         var bys = Array.isArray(cfg.by) ? cfg.by : [cfg.by];
         var entries = [];
         arr(item.cross).forEach(function (c) { if (bys.indexOf(c.by) >= 0 && entries.indexOf(c) < 0) entries.push(c); });
-        chart = CH.compare(entries, { color: color, aria: cfg.title || item.question || '跨组对比图' });
+        chart = CH.compare(entries, { color: color, compact: true, aria: cfg.title || item.question || '跨组对比图' });
       } else {
         if (hint === 'donut' && arr(item.stats).length > 7) hint = 'bar';
-        chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, hint, color, { maxRows: 6 });
+        chart = item.type === 'open' ? codingHtml(s, item, color, { compact: true }) : CH.itemChart(item, hint, color, { maxRows: 6, compact: true });
       }
-      var qHtml = cfg.title ? esc(cfg.title) : itemTitleHtml(item);
+      // 报告图表标题可用 cfg.title 精简；variant 子题若未被标题覆盖，仍追加在标题后，避免丢失子题归属
+      var chartTitle = cfg.title ? String(cfg.title) : '';
+      var vParts = item.variant ? String(item.variant).split('·') : [];
+      var showVariant = item.variant && vParts.every(function (vp) { return chartTitle.indexOf(vp) < 0; });
+      var qHtml = cfg.title ? esc(cfg.title) + (showVariant ? ' <span class="item-variant">· ' + esc(item.variant) + '</span>' : '') : itemTitleHtml(item);
       return '<article class="card chart-card' + (isCompare ? ' is-compare' : '') + '" data-chart="' + esc(cfg.chart || '') + '"><div class="chart-head"><span class="mono">' + esc(itemKey(item)) + '</span><span>' + esc(isCompare ? '对比图' : typeLabel(item.type)) + '</span></div><h3 class="chart-question">' + qHtml + '</h3><div class="chart-body">' + chart + '</div>' + (cfg.insight ? '<p class="chart-insight">' + esc(cfg.insight) + '</p>' : '') + '</article>';
     }
     // 图表归属：一张图表至多归属一条核心结论 —— 按 keyFindings 顺序取首个 stat 证据 ref 精确命中者
@@ -1637,7 +1640,9 @@
     keyFindings.forEach(function (f) {
       arr(f.evidence).forEach(function (e) { if (e.type === 'quote' && quoteIds.indexOf(e.ref) < 0) quoteIds.push(e.ref); });
     });
-    var quotes = quoteIds.map(function (qid) { return quoteById(s, qid); }).filter(Boolean);
+    // report.quotes 可选：精选展示的原声 id（精简版报告不重复罗列所有证据原声；完整原声可在数据分析页查看）
+    var pickIds = arr(r.quotes);
+    var quotes = pickIds.length ? pickIds.map(function (qid) { return quoteById(s, qid); }).filter(Boolean) : quoteIds.map(function (qid) { return quoteById(s, qid); }).filter(Boolean);
     if (!quotes.length) quotes = arr(s.quotes).slice(0, 3);
     if (quotes.length) {
       h += '<section class="section"><h2 class="section-title">用户原声</h2><div class="quote-grid">';
