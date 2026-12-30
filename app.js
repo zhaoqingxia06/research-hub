@@ -31,6 +31,8 @@
 
   var FB_KEY = 'research-hub-feedback-v1';
   var THEME_KEY = 'research-hub-theme';
+  var USERS_VIEW_KEY = 'research-hub-users-view';
+  var USERS_NAMES_KEY = 'research-hub-users-names';
   var STAGE_KEYS = ['common', 'discovery', 'validation', 'experience', 'satisfaction'];
 
   var TYPE_FALLBACK = { single: '单选', multi: '多选', scale: '量表', nps: 'NPS 推荐度', ranking: '排序', open: '开放题' };
@@ -1674,27 +1676,53 @@
     var cls = f.status === '已深访' ? 'is-ok' : (f.status === '已邀约' ? 'is-accent' : (f.status === '暂不联系' ? 'tag-muted' : 'is-warn'));
     return '<span class="tag ' + cls + '">' + esc(text) + '</span>';
   }
-  function userPills(u) {
+  function userPills(u, max) {
     var p = u.profile || {};
     var vals = [];
     ['ageBand', 'gender', 'cityTier', 'occupation', 'techLevel', 'city'].forEach(function (k) {
       var v = p[k];
       if (v != null && v !== '' && vals.indexOf(String(v)) < 0) vals.push(String(v));
     });
-    vals = vals.slice(0, 4);
+    vals = vals.slice(0, max == null ? 4 : max);
     if (!vals.length) return '<span class="pill pill-empty">画像未收集</span>';
     return vals.map(function (v) { return '<span class="pill">' + esc(v) + '</span>'; }).join('');
   }
-  function userCardHtml(u) {
+  /* 用户库偏好：卡片 / 列表视图与「显示名称」总开关（localStorage 持久化，复用主题偏好模式） */
+  function usersView() {
+    var v = 'card';
+    try { var s = window.localStorage ? window.localStorage.getItem(USERS_VIEW_KEY) : null; if (s === 'list' || s === 'card') v = s; } catch (e) {}
+    return v;
+  }
+  function usersShowNames() {
+    var on = true;
+    try { var s = window.localStorage ? window.localStorage.getItem(USERS_NAMES_KEY) : null; if (s === '0') on = false; } catch (e) {}
+    return on;
+  }
+  function setUsersView(v) { try { if (window.localStorage) window.localStorage.setItem(USERS_VIEW_KEY, v); } catch (e) {} }
+  function setUsersShowNames(on) { try { if (window.localStorage) window.localStorage.setItem(USERS_NAMES_KEY, on ? '1' : '0'); } catch (e) {} }
+  function userCardHtml(u, i) {
     var alias = u.alias || u.id || '?';
-    var initial = String(alias).trim().charAt(0).toUpperCase() || '?';
     var studyCount = arr(u.studies).length;
     return '<div class="user-card-wrap">' +
       '<a class="user-card" href="#/users/' + encodeURIComponent(u.id) + '">' +
-      '<div class="user-card-head"><span class="avatar" aria-hidden="true">' + esc(initial) + '</span><div class="user-ident"><div class="user-alias">' + esc(alias) + '</div><div class="user-id mono">' + esc(u.id || '') + '</div></div></div>' +
+      '<div class="user-card-head"><span class="avatar avatar-num" aria-hidden="true">' + (i + 1) + '</span><div class="user-ident"><div class="user-alias">' + esc(alias) + '</div></div></div>' +
       '<p class="user-summary">' + esc(u.summary || '暂无画像摘要') + '</p>' +
       '<div class="pills">' + userPills(u) + '</div>' +
       '<div class="user-card-foot"><span class="user-studies">参与研究 <b>' + studyCount + '</b> 项</span>' + followupTag(u) + '</div>' +
+      '</a>' +
+      '<button type="button" class="icon-btn card-fb" data-action="feedback" data-type="user" data-id="' + esc(u.id || '') + '" data-label="用户 · ' + esc(alias) + '" title="反馈" aria-label="反馈用户 ' + esc(alias) + '">' + icon('feedback', 15) + '</button>' +
+      '</div>';
+  }
+  function userListHtml(u, i) {
+    var alias = u.alias || u.id || '?';
+    var studyCount = arr(u.studies).length;
+    return '<div class="user-row-wrap">' +
+      '<a class="user-row" href="#/users/' + encodeURIComponent(u.id) + '">' +
+      '<span class="avatar avatar-num" aria-hidden="true">' + (i + 1) + '</span>' +
+      '<div class="user-row-main"><div class="user-alias">' + esc(alias) + '</div><p class="user-summary">' + esc(u.summary || '暂无画像摘要') + '</p></div>' +
+      '<div class="pills">' + userPills(u, 3) + '</div>' +
+      '<span class="user-studies">参与研究 <b>' + studyCount + '</b> 项</span>' +
+      followupTag(u) +
       '</a>' +
       '<button type="button" class="icon-btn card-fb" data-action="feedback" data-type="user" data-id="' + esc(u.id || '') + '" data-label="用户 · ' + esc(alias) + '" title="反馈" aria-label="反馈用户 ' + esc(alias) + '">' + icon('feedback', 15) + '</button>' +
       '</div>';
@@ -1713,7 +1741,10 @@
       grid.innerHTML = emptyState('users', '没有符合条件的用户', '试试减少筛选条件，或清空筛选。', '<button type="button" class="btn-primary" data-action="clear-u-filters">清空筛选</button>');
       return;
     }
-    grid.innerHTML = list.map(userCardHtml).join('');
+    var listView = usersView() === 'list';
+    grid.classList.toggle('is-list', listView);
+    grid.classList.toggle('no-names', !usersShowNames());
+    grid.innerHTML = list.map(listView ? userListHtml : userCardHtml).join('');
   }
   function renderUsersPage() {
     var h = '<div class="page">';
@@ -1723,7 +1754,9 @@
     }
     h += '<div class="users-layout">';
     h += '<aside class="filter-panel" aria-label="用户筛选"><div class="filter-head"><span>筛选</span><button type="button" class="link-btn" data-action="clear-u-filters">清空</button></div><div id="user-panel">' + renderUserPanel() + '</div></aside>';
-    h += '<section class="users-main"><div class="users-meta"><span id="user-count" class="users-count"></span><label class="search search-sm"><span class="search-ico">' + icon('search', 14) + '</span><input id="u-search" type="search" placeholder="搜索代号、摘要或标签" value="' + esc(state.u.search) + '" aria-label="搜索用户"></label></div><div class="user-grid" id="user-grid"></div></section>';
+    var uView = usersView();
+    var uNames = usersShowNames();
+    h += '<section class="users-main"><div class="users-meta"><span id="user-count" class="users-count"></span><div class="users-tools"><div class="seg seg-sm" role="tablist" aria-label="用户视图"><button type="button" class="seg-btn' + (uView === 'card' ? ' is-active' : '') + '" role="tab" aria-selected="' + (uView === 'card') + '" data-action="u-view" data-view="card">卡片</button><button type="button" class="seg-btn' + (uView === 'list' ? ' is-active' : '') + '" role="tab" aria-selected="' + (uView === 'list') + '" data-action="u-view" data-view="list">列表</button></div><label class="name-switch" title="关闭后隐藏用户名称（代号）"><input type="checkbox" id="u-names" data-action="u-names"' + (uNames ? ' checked' : '') + '><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">显示名称</span></label><label class="search search-sm"><span class="search-ico">' + icon('search', 14) + '</span><input id="u-search" type="search" placeholder="搜索名称、摘要或标签" value="' + esc(state.u.search) + '" aria-label="搜索用户"></label></div></div><div class="user-grid" id="user-grid"></div></section>';
     h += '</div>';
     return h + '</div>';
   }
@@ -2162,6 +2195,9 @@
     } else if (action === 'sample-clear') {
       var sf2 = findStudy(state.analysis.studyId);
       if (sf2) { state.analysis.filters = []; rerenderAnalysis(sf2); }
+    } else if (action === 'u-view') {
+      var uv = el.getAttribute('data-view');
+      if (uv === 'card' || uv === 'list') { setUsersView(uv); renderRoute(); }
     } else if (action === 'u-chip') {
       var key = el.getAttribute('data-key');
       var val = el.getAttribute('data-value');
@@ -2203,6 +2239,7 @@
     document.addEventListener('change', function (e) {
       var el = e.target;
       if (!el || !el.getAttribute) return;
+      if (el.getAttribute('data-action') === 'u-names') { setUsersShowNames(!!el.checked); renderRoute(); return; }
       var qid = el.getAttribute('data-qcheck');
       if (qid != null) {
         if (el.checked) state.selected[qid] = true; else delete state.selected[qid];
