@@ -1447,24 +1447,7 @@
     h += '<div class="report-cover-stats"><span><b>' + keyFindings.length + '</b> 条核心结论</span><span><b>' + arr(r.charts).length + '</b> 张关键图表</span>' + (s.sample && s.sample.n != null ? '<span><b>' + esc(s.sample.n) + '</b> 位样本</span>' : '') + '</div>';
     h += '</header>';
 
-    // 核心结论
-    if (keyFindings.length) {
-      h += '<section class="section"><h2 class="section-title">核心结论<span class="section-count">' + keyFindings.length + ' 条</span></h2><div class="finding-grid">';
-      keyFindings.forEach(function (f, i) {
-        var kpis = findingKpis(f);
-        h += '<article class="card insight-card">';
-        h += '<div class="insight-top"><span class="insight-num">' + pad2(i + 1) + '</span><div class="finding-tags">' + (f.kind ? '<span class="tag tag-kind">' + esc(kindLabel(f.kind)) + '</span>' : '') + '<span class="conf ' + (f.confidence === '高' ? 'is-high' : f.confidence === '中' ? 'is-warn' : 'is-low') + '"><i></i>置信度 ' + esc(f.confidence || '—') + '</span></div><button type="button" class="icon-btn card-fb no-print" data-action="feedback" data-type="finding" data-id="' + esc(f.id || '') + '" data-label="结论 · ' + esc(f.title || '') + '" title="反馈" aria-label="反馈结论">' + icon('feedback', 16) + '</button></div>';
-        h += '<h3 class="insight-title">' + esc(f.title || '') + '</h3>';
-        if (f.detail) h += '<p class="insight-detail">' + richText(f.detail) + '</p>';
-        if (kpis.length) h += kpiRowHtml(kpis, false);
-        if (f.implication) h += '<div class="insight-impl"><span class="note-k">意味着</span><span>' + esc(f.implication) + '</span></div>';
-        if (f.conflicts) h += '<div class="finding-note is-conflict"><span class="note-k">矛盾</span><span>' + esc(f.conflicts) + '</span></div>';
-        h += '</article>';
-      });
-      h += '</div></section>';
-    }
-
-    // 关键图表（ref 按 item key 解析；纯 qid 仅在该题无歧义、只有一个 item 时回退）
+    // 图表解析（ref 按 item key；纯 qid 仅在该题无歧义、只有一个 item 时回退）
     var itemsByKey = {};
     var qidCount = {};
     items.forEach(function (it) { itemsByKey[itemKey(it)] = it; qidCount[it.questionId] = (qidCount[it.questionId] || 0) + 1; });
@@ -1475,16 +1458,54 @@
       if (!item && /^\d+$/.test(String(c.ref))) item = items[Number(c.ref)];
       return { cfg: c, item: item };
     }).filter(function (x) { return x.item; });
-    if (charts.length) {
-      h += '<section class="section"><h2 class="section-title">关键图表</h2><div class="report-grid">';
+    function chartCardHtml(x) {
+      var item = x.item, cfg = x.cfg;
+      // 报告为摘要版：>7 段环形改条形；>7 选项条形只展示前 6（2026-12-29 用户反馈，对齐手语报告版式）
+      var hint = cfg.chart;
+      if (hint === 'donut' && arr(item.stats).length > 7) hint = 'bar';
+      var chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, hint, color, { maxRows: 6 });
+      return '<article class="card chart-card"><div class="chart-head"><span class="mono">' + esc(itemKey(item)) + '</span><span>' + esc(typeLabel(item.type)) + '</span></div><h3 class="chart-question">' + itemTitleHtml(item) + '</h3><div class="chart-body">' + chart + '</div>' + (cfg.insight ? '<p class="chart-insight">' + esc(cfg.insight) + '</p>' : '') + '</article>';
+    }
+    // 图表归属：一张图表至多归属一条核心结论 —— 按 keyFindings 顺序取首个 stat 证据 ref 精确命中者
+    var fCharts = [];
+    keyFindings.forEach(function (f) {
+      var refs = {};
+      arr(f.evidence).forEach(function (e) { if (e.type === 'stat' && e.ref != null) refs[String(e.ref)] = true; });
+      var mine = [];
       charts.forEach(function (x) {
-        var item = x.item, cfg = x.cfg;
-        // 报告为摘要版：>7 段环形改条形；>7 选项条形只展示前 6（2026-12-29 用户反馈，对齐手语报告版式）
-        var hint = cfg.chart;
-        if (hint === 'donut' && arr(item.stats).length > 7) hint = 'bar';
-        var chart = item.type === 'open' ? codingHtml(s, item, color) : CH.itemChart(item, hint, color, { maxRows: 6 });
-        h += '<article class="card chart-card"><div class="chart-head"><span class="mono">' + esc(itemKey(item)) + '</span><span>' + esc(typeLabel(item.type)) + '</span></div><h3 class="chart-question">' + itemTitleHtml(item) + '</h3><div class="chart-body">' + chart + '</div>' + (cfg.insight ? '<p class="chart-insight">' + esc(cfg.insight) + '</p>' : '') + '</article>';
+        if (!x._assigned && refs[String(x.cfg.ref)]) { x._assigned = true; mine.push(x); }
       });
+      fCharts.push(mine);
+    });
+    var orphanCharts = charts.filter(function (x) { return !x._assigned; });
+
+    // 核心结论（图表随结论：每张结论卡片正下方渲染其归属图表）
+    if (keyFindings.length) {
+      h += '<section class="section"><h2 class="section-title">核心结论<span class="section-count">' + keyFindings.length + ' 条</span></h2><div class="finding-grid">';
+      keyFindings.forEach(function (f, i) {
+        var kpis = findingKpis(f);
+        var mine = fCharts[i];
+        h += '<article class="card insight-card">';
+        h += '<div class="insight-top"><span class="insight-num">' + pad2(i + 1) + '</span><div class="finding-tags">' + (f.kind ? '<span class="tag tag-kind">' + esc(kindLabel(f.kind)) + '</span>' : '') + '<span class="conf ' + (f.confidence === '高' ? 'is-high' : f.confidence === '中' ? 'is-warn' : 'is-low') + '"><i></i>置信度 ' + esc(f.confidence || '—') + '</span></div><button type="button" class="icon-btn card-fb no-print" data-action="feedback" data-type="finding" data-id="' + esc(f.id || '') + '" data-label="结论 · ' + esc(f.title || '') + '" title="反馈" aria-label="反馈结论">' + icon('feedback', 16) + '</button></div>';
+        h += '<h3 class="insight-title">' + esc(f.title || '') + '</h3>';
+        if (f.detail) h += '<p class="insight-detail">' + richText(f.detail) + '</p>';
+        if (kpis.length) h += kpiRowHtml(kpis, false);
+        if (mine.length) {
+          h += '<div class="finding-charts">';
+          mine.forEach(function (x) { h += chartCardHtml(x); });
+          h += '</div>';
+        }
+        if (f.implication) h += '<div class="insight-impl"><span class="note-k">意味着</span><span>' + esc(f.implication) + '</span></div>';
+        if (f.conflicts) h += '<div class="finding-note is-conflict"><span class="note-k">矛盾</span><span>' + esc(f.conflicts) + '</span></div>';
+        h += '</article>';
+      });
+      h += '</div></section>';
+    }
+
+    // 其他图表（无归属图表的兜底；当前数据为 0 张，通常不渲染）
+    if (orphanCharts.length) {
+      h += '<section class="section"><h2 class="section-title">其他图表</h2><div class="report-grid">';
+      orphanCharts.forEach(function (x) { h += chartCardHtml(x); });
       h += '</div></section>';
     }
 
